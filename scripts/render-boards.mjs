@@ -84,11 +84,33 @@ function markBlockedHints(beads) {
   }
 }
 
+// Known bd 1.1.0 dependency types (see `bd dep add --help` and `bd duplicate`).
+// The board graph acts on "blocks" (hard edge) and "relates-to" (soft edge);
+// "parent-child" is grouping, and all other known types (including "supersedes",
+// "discovered-from", "related", etc.) are non-blocking metadata links that are
+// deliberately ignored by the graph and board layout.
+const KNOWN_DEP_TYPES = new Set([
+  "blocks",
+  "parent-child",
+  "relates-to",
+  "related",
+  "discovered-from",
+  "supersedes",
+  "duplicates",
+  "tracks",
+  "until",
+  "caused-by",
+  "validates",
+]);
+
 function checkShape(state) {
   const problems = [];
   if (!state) {
     problems.push("bd state unavailable (bd not installed or .beads/ missing)");
     return problems;
+  }
+  for (const err of state.loadErrors ?? []) {
+    problems.push(err);
   }
   // Field-validate EVERY bead, not just a sample — drift can appear in any
   // status list bd emits (e.g. only closed beads losing a field). Normalized
@@ -103,7 +125,7 @@ function checkShape(state) {
       }
     }
     for (const d of bead.deps ?? []) {
-      if (!["blocks", "parent-child", "relates-to"].includes(d.type)) {
+      if (!KNOWN_DEP_TYPES.has(d.type)) {
         problems.push(`unknown dependency type "${d.type}" on ${bead.id} — bd upgrade changed the schema?`);
       }
     }
@@ -117,9 +139,15 @@ function main() {
 
   let state;
   try {
-    state = args.fixture ? loadFromFixture(resolve(args.fixture)) : loadFromBd(ROOT);
+    state = args.fixture
+      ? loadFromFixture(resolve(args.fixture))
+      : loadFromBd(ROOT, { strict: args.check });
   } catch (err) {
     log(outDir, `data load failed: ${err.message}`);
+    if (args.check) {
+      console.error(`render-boards --check FAILED:\n  - data load failed: ${err.message}`);
+      process.exitCode = 1;
+    }
     return;
   }
 

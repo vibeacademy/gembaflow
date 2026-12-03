@@ -1,5 +1,7 @@
+# Opt-in PR previews: add [render preview] to a PR title to build a preview
+# service (see docs/EPIC-BRANCH-WORKFLOW.md § "Preview environments").
 previews:
-  generation: automatic
+  generation: manual
 
 services:
   - type: web

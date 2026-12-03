@@ -94,7 +94,8 @@ export function buildGraph(beads, readyIds, config = {}) {
           softEdges.push({ from: a, to: b });
         }
       }
-      // parent-child: grouping only, never drawn.
+      // parent-child (grouping) and non-blocking metadata links (supersedes,
+      // discovered-from, related, etc.) are deliberately ignored — never drawn.
     }
   }
   hardEdges.sort((a, b) =>

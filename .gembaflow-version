@@ -1,6 +1,6 @@
 {
   "version": "0.1.0",
-  "upstream": "https://github.com/vibeacademy/agile-flow",
+  "upstream": "https://github.com/vibeacademy/gembaflow",
   "installedAt": null,
   "distribution": "template",
   "syncDirectories": [

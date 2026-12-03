@@ -106,13 +106,14 @@ files, and `.beads-credential-key`. bd also writes its own committed
 in depth. Because the root block already contains the patterns `bd init`
 checks for, init does not append to the user area of `.gitignore`.
 
-**Branch switching vs the committed `issues.jsonl` (adoption gotcha, report
-§4 item 7):** auto-export rewrites `.beads/issues.jsonl` on every bd
-mutation, so the working tree is dirty most of the time and `git checkout`
-will refuse to switch branches over it. This is expected, not a bug. Stash
-the mirror across branch switches (`git stash push .beads/issues.jsonl`),
-or commit it only at deliberate sync points — never `checkout -f` over it,
-and never hand-edit it to make the diff go away.
+**Branch switching vs the committed auto-exports (adoption gotcha, report
+§4 item 7):** auto-export rewrites `.beads/issues.jsonl` (and appends to
+`.beads/interactions.jsonl`) on every bd mutation, so the working tree is
+dirty most of the time and `git checkout` will refuse to switch branches over
+either file. This is expected, not a bug. Stash both mirrors across branch
+switches (`git stash push -- .beads/issues.jsonl .beads/interactions.jsonl`),
+or commit them only at deliberate sync points — never `checkout -f` over them,
+and never hand-edit them to make the diff go away.
 
 ## Sync stays gated
 

@@ -3,7 +3,7 @@
 // from a real bd 1.1.0 database (captured with a neutral el- id prefix).
 import { describe, it, expect, beforeAll } from "vitest";
 import { execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -781,13 +781,13 @@ describe("failure behavior", () => {
 });
 
 describe("--check shape validator", () => {
-  /** Run `render-boards.mjs --check` against a fixture; never throws. */
-  function check(fixture) {
+  /** Run `render-boards.mjs --check` against a fixture dir; never throws. */
+  function checkDir(fixtureDir) {
     try {
       const stdout = execFileSync(
         process.execPath,
-        [ENTRY, "--check", "--fixture", join(FIXTURES, fixture)],
-        { encoding: "utf8" },
+        [ENTRY, "--check", "--fixture", fixtureDir],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
       );
       return { status: 0, stdout, stderr: "" };
     } catch (err) {
@@ -797,6 +797,10 @@ describe("--check shape validator", () => {
         stderr: err.stderr ?? "",
       };
     }
+  }
+
+  function check(fixture) {
+    return checkDir(join(FIXTURES, fixture));
   }
 
   it("exits 0 with an OK message on a healthy fixture", () => {
@@ -811,11 +815,128 @@ describe("--check shape validator", () => {
     expect(result.stdout).toContain("--check OK");
   });
 
+  it("exits 0 and deliberately ignores supersedes (and other non-blocking bd dep types)", () => {
+    const fixtureDir = mkdtempSync(join(tmpdir(), "boards-supersedes-"));
+    const outDir = mkdtempSync(join(tmpdir(), "boards-supersedes-out-"));
+    try {
+      writeFileSync(
+        join(fixtureDir, "open.json"),
+        JSON.stringify([
+          {
+            id: "sp-epic-a",
+            title: "Epic A",
+            status: "open",
+            priority: 2,
+            issue_type: "epic",
+            labels: [],
+            dependencies: [],
+          },
+          {
+            id: "sp-epic-b",
+            title: "Epic B",
+            status: "open",
+            priority: 2,
+            issue_type: "epic",
+            labels: [],
+            dependencies: [],
+          },
+          {
+            id: "sp-new",
+            title: "Replacement bead",
+            status: "open",
+            priority: 2,
+            issue_type: "task",
+            parent: "sp-epic-b",
+            labels: [],
+            dependencies: [
+              { issue_id: "sp-new", depends_on_id: "sp-old", type: "supersedes" },
+              { issue_id: "sp-new", depends_on_id: "sp-origin", type: "discovered-from" },
+              { issue_id: "sp-new", depends_on_id: "sp-origin", type: "related" },
+            ],
+          },
+          {
+            id: "sp-origin",
+            title: "Origin bead",
+            status: "open",
+            priority: 2,
+            issue_type: "task",
+            parent: "sp-epic-a",
+            labels: [],
+            dependencies: [],
+          },
+        ]),
+      );
+      writeFileSync(
+        join(fixtureDir, "closed.json"),
+        JSON.stringify([
+          {
+            id: "sp-old",
+            title: "Superseded bead",
+            status: "closed",
+            priority: 2,
+            issue_type: "task",
+            parent: "sp-epic-a",
+            labels: [],
+            dependencies: [
+              { issue_id: "sp-old", depends_on_id: "sp-new", type: "supersedes" },
+            ],
+          },
+        ]),
+      );
+      writeFileSync(
+        join(fixtureDir, "ready.json"),
+        JSON.stringify([
+          {
+            id: "sp-new",
+            title: "Replacement bead",
+            status: "open",
+            priority: 2,
+            issue_type: "task",
+            parent: "sp-epic-b",
+            labels: [],
+            dependencies: [
+              { issue_id: "sp-new", depends_on_id: "sp-old", type: "supersedes" },
+            ],
+          },
+        ]),
+      );
+
+      // 1. --check accepts supersedes, discovered-from, and related cleanly.
+      const result = checkDir(fixtureDir);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain("--check OK");
+
+      // 2. Graph layers deliberately ignore supersedes (not a hard or soft edge).
+      const state = loadFromFixture(fixtureDir);
+      const model = buildGraph(state.beads, state.readyIds);
+      expect(model.hardEdges).toEqual([]);
+      expect(model.softEdges).toEqual([]);
+      const epicModel = buildEpicGraph(state.beads, state.readyIds);
+      expect(epicModel.epicEdges).toEqual([]);
+
+      // 3. Full HTML render succeeds and does not treat supersedes as a blocker.
+      execFileSync(
+        process.execPath,
+        [ENTRY, "--fixture", fixtureDir, "--out", outDir],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+      );
+      const kanban = readFileSync(join(outDir, "kanban.html"), "utf8");
+      const m = /<script type="application\/json" id="bead-data">([^]*?)<\/script>/.exec(kanban);
+      expect(m).not.toBeNull();
+      const data = JSON.parse(m[1]);
+      expect(data["sp-new"].k).toEqual([]);
+      expect(data["sp-old"].k).toEqual([]);
+    } finally {
+      rmSync(fixtureDir, { recursive: true, force: true });
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
   it("exits 1 and names the drift when bd emits an unknown dependency type", () => {
     const result = check("drifted");
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("--check FAILED");
-    expect(result.stderr).toContain('unknown dependency type "supersedes"');
+    expect(result.stderr).toContain('unknown dependency type "future-unknown-type"');
     expect(result.stderr).toContain("dr-1");
   });
 

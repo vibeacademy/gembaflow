@@ -93,11 +93,16 @@ jobs:
     # configured — otherwise this job previously exited 0 having deployed
     # nothing, showing a false-green check. Unconfigured forks now see
     # SKIPPED (neutral) instead.
+    # Hard gates: CI must have succeeded, the diff must touch a code path
+    # (docs-only PRs skip the Render compute), Render must actually be
+    # configured, AND the PR title must opt in with "[render preview]"
+    # (render.yaml uses previews.generation: manual).
     if: |
       always() &&
       needs.detect.outputs.should-run-ci == 'true' &&
       needs.config.outputs.render_configured == 'true' &&
-      needs.ci.result == 'success'
+      needs.ci.result == 'success' &&
+      contains(github.event.pull_request.title, '[render preview]')
     runs-on: ubuntu-latest
     permissions:
       contents: read

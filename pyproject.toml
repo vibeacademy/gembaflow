@@ -48,6 +48,9 @@ fail_under = 0
 [tool.ruff]
 line-length = 88
 target-version = "py39"
+# Antigravity workflow scripts run under the host harness with runtime-injected
+# globals (`agent`, `parallel`, `pipeline`, `args`), which ruff flags as F821.
+extend-exclude = [".agents/plugins/**/workflows"]
 
 [tool.ruff.lint]
 select = [

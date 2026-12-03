@@ -1,8 +1,12 @@
 {
+  "$comment": "Configure a machine-local Memory MCP server (with an explicit MEMORY_FILE_PATH env var stored outside this repo) in your global Antigravity / agent config rather than committing an unconfigured repo-local 'memory' server (which causes ephemeral npx split-brain writes).",
   "mcpServers": {
     "memory": {
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-memory"]
+      "args": ["-y", "@modelcontextprotocol/server-memory"],
+      "env": {
+        "MEMORY_FILE_PATH": "/path/to/your/persistent/memory-graph.jsonl"
+      }
     },
     "sequential-thinking": {
       "command": "npx",

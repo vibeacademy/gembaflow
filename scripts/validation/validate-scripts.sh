@@ -33,9 +33,10 @@ while IFS= read -r -d '' file; do
         # SC2155: Declare and assign separately (acceptable for simple cases)
         # SC2162: read without -r (acceptable for simple scripts)
         # SC2317: Unreachable code (often trap handlers)
-        if ! shellcheck -e SC1091 -e SC2001 -e SC2002 -e SC2034 -e SC2064 -e SC2086 -e SC2155 -e SC2162 -e SC2317 "$file" 2>/dev/null; then
+        # SC2329: Function never invoked directly (often trap handlers; ShellCheck 0.10+)
+        if ! shellcheck -e SC1091 -e SC2001 -e SC2002 -e SC2034 -e SC2064 -e SC2086 -e SC2155 -e SC2162 -e SC2317 -e SC2329 "$file" 2>/dev/null; then
             echo "FAIL: $filename - Shellcheck issues found"
-            shellcheck -e SC1091 -e SC2001 -e SC2002 -e SC2034 -e SC2064 -e SC2086 -e SC2155 -e SC2162 -e SC2317 "$file" 2>&1 | head -20
+            shellcheck -e SC1091 -e SC2001 -e SC2002 -e SC2034 -e SC2064 -e SC2086 -e SC2155 -e SC2162 -e SC2317 -e SC2329 "$file" 2>&1 | head -20
             file_errors=$((file_errors + 1))
         fi
     fi

@@ -296,6 +296,86 @@ describe("loadFromBd — git remote failure → repoUrl null", () => {
     // beads map is still populated despite git failure.
     expect(result.beads.has("g-1")).toBe(true);
   });
+
+  it("passes maxBuffer above Node's 1 MiB default when calling bd so large closed lists are not dropped", () => {
+    execFileSync.mockImplementation((cmd) => {
+      if (cmd === "bd") return bdResult([]);
+      if (cmd === "git") return "https://github.com/example/repo.git\n";
+      return "";
+    });
+
+    loadFromBd(root);
+    const bdCalls = execFileSync.mock.calls.filter(([cmd]) => cmd === "bd");
+    expect(bdCalls.length).toBeGreaterThan(0);
+    for (const [, , opts] of bdCalls) {
+      expect(opts.maxBuffer).toBeGreaterThanOrEqual(16 * 1024 * 1024);
+    }
+  });
+});
+
+describe("loadFromBd — strict mode (--check fail-closed behavior)", () => {
+  let root;
+
+  beforeEach(() => {
+    root = tmpWithBeads();
+    vi.clearAllMocks();
+  });
+
+  it("records loadErrors when a secondary bd query fails in strict mode (normal renders stay graceful)", () => {
+    const openBead = fakeBead("s-1");
+    execFileSync.mockImplementation((cmd, args) => {
+      if (cmd === "bd") {
+        if (args.includes("--status=open")) return bdResult([openBead]);
+        if (args.includes("--status=closed")) {
+          throw new Error("bd closed query failed");
+        }
+        return bdResult([]);
+      }
+      if (cmd === "git") return "https://github.com/example/repo.git\n";
+      return "";
+    });
+
+    const strictResult = loadFromBd(root, { strict: true });
+    expect(strictResult).not.toBeNull();
+    expect(strictResult.loadErrors).toHaveLength(1);
+    expect(strictResult.loadErrors[0]).toContain("closed");
+
+    const normalResult = loadFromBd(root);
+    expect(normalResult).not.toBeNull();
+    expect(normalResult.loadErrors).toBeUndefined();
+    expect(normalResult.beads.has("s-1")).toBe(true);
+  });
+
+  it("records loadErrors when bd returns a non-array JSON payload (e.g. BD_JSON_ENVELOPE=1)", () => {
+    execFileSync.mockImplementation((cmd, args) => {
+      if (cmd === "bd") {
+        if (args.includes("--status=open")) {
+          return JSON.stringify({ issues: [fakeBead("env-1")] });
+        }
+        return bdResult([]);
+      }
+      if (cmd === "git") return "https://github.com/example/repo.git\n";
+      return "";
+    });
+
+    const strictResult = loadFromBd(root, { strict: true });
+    expect(strictResult).not.toBeNull();
+    expect(strictResult.loadErrors).toHaveLength(1);
+    expect(strictResult.loadErrors[0]).toContain("returned object instead of array");
+    expect(strictResult.loadErrors[0]).toContain("open");
+  });
+
+  it("returns empty loadErrors when all six bd queries succeed with arrays", () => {
+    execFileSync.mockImplementation((cmd) => {
+      if (cmd === "bd") return bdResult([]);
+      if (cmd === "git") return "https://github.com/example/repo.git\n";
+      return "";
+    });
+
+    const strictResult = loadFromBd(root, { strict: true });
+    expect(strictResult).not.toBeNull();
+    expect(strictResult.loadErrors).toEqual([]);
+  });
 });
 
 describe("repoUrlFromOrigin — URL parsing variants", () => {

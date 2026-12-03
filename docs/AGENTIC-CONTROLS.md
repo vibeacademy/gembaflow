@@ -121,10 +121,10 @@ a `NON-NEGOTIABLE PROTOCOL` section that defines absolute restrictions:
 **pr-reviewer**:
 
 1. NEVER merge pull requests or click "Merge" button
-1. NEVER click GitHub "Approve" button (written GO/NO-GO only)
+1. Approve on GitHub only on a GO, as the reviewer bot (a NO-GO is a comment only)
 1. NEVER move tickets to "Done" column
 1. NEVER deploy to production or trigger production workflows
-1. Human reviewer ALWAYS performs final GitHub approval and merge
+1. Human ALWAYS performs the final merge; the bot's approval never merges
 1. If forced to choose between protocol and speed, ALWAYS choose protocol
 
 **Why this matters**: Prompt-level restrictions are softer than platform

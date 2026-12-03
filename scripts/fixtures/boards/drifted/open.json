@@ -7,7 +7,7 @@
     "issue_type": "task",
     "labels": [],
     "dependencies": [
-      { "issue_id": "dr-1", "depends_on_id": "dr-2", "type": "supersedes" }
+      { "issue_id": "dr-1", "depends_on_id": "dr-2", "type": "future-unknown-type" }
     ]
   },
   {
