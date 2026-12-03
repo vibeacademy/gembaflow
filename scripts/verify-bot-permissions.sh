@@ -109,6 +109,7 @@ info() {
     echo -e "${BLUE}→${NC} $1"
 }
 
+# shellcheck disable=SC2329 # Invoked via trap cleanup EXIT
 cleanup() {
     # Restore original account if we changed it
     if [ -n "$ORIGINAL_ACCOUNT" ]; then
