@@ -120,7 +120,7 @@ Actions > New repository secret.
 |---|---|---|
 | **How** | Render reads `render.yaml` from your repo | Configure via Render Dashboard UI |
 | **Best for** | Teams, reproducible infra | First-time setup, learning |
-| **Preview envs** | Automatic via `render.yaml` | Must configure manually |
+| **Preview envs** | Opt-in via `render.yaml` (`generation: manual`) | Must configure manually |
 | **Database** | Declared in YAML | Created separately in Dashboard |
 
 The template ships a `render.yaml` file. Once you are comfortable, you can
@@ -134,9 +134,11 @@ Instance > connect your repo.
 2. **Free tier spin-down**: Free-tier services spin down after 15 minutes
    of inactivity. The first request after spin-down takes 30-60 seconds.
    This is normal.
-3. **Preview environments**: Preview deploys are triggered by the
-   `preview-deploy.yml` GitHub Action when a PR is opened. They require
-   `RENDER_API_KEY` to be set in GitHub Secrets.
+3. **Preview environments**: Previews are opt-in — add `[render preview]`
+   to the PR title (see `docs/EPIC-BRANCH-WORKFLOW.md` § "Preview
+   environments"). Never place `[render preview]` in commit subjects. The
+   `preview-deploy.yml` GitHub Action deploys previews when that tag is present
+   and requires `RENDER_API_KEY` and `RENDER_SERVICE_ID` in GitHub Secrets.
 4. **Build cache**: If a build fails after changing stacks (e.g., Python
    to Node.js), clear the build cache: Service > Settings > Clear Build
    Cache, then trigger a manual deploy.

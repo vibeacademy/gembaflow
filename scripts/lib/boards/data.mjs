@@ -7,8 +7,9 @@
 //
 // bd JSON facts this module relies on (verified against bd 1.1.0):
 // - `bd list --json` embeds `dependencies` as {issue_id, depends_on_id, type}
-//   where type is "blocks" | "parent-child" | "relates-to" and depends_on_id
-//   is the BLOCKER (issue_id depends on it).
+//   where type is one of bd's dependency types (e.g. "blocks", "parent-child",
+//   "relates-to", "supersedes", "discovered-from", "related") and depends_on_id
+//   is the BLOCKER / target (issue_id depends on it).
 // - `bd list --json` does NOT include `notes`; `bd show --json` and
 //   `bd ready --json` do. Notes are hydrated via ONE batched multi-id
 //   `bd show <id...>` call, only for beads labeled `human-ops` (the
@@ -20,6 +21,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 const BD_TIMEOUT_MS = 10_000;
+// Closed-bead history easily exceeds Node's 1 MiB execFileSync default maxBuffer.
+const BD_MAX_BUFFER_BYTES = 32 * 1024 * 1024;
 
 /**
  * Parse bd --json output, tolerating bd 1.1.0's intermittent raw control
@@ -45,6 +48,7 @@ function bdJson(args, cwd) {
       cwd,
       encoding: "utf8",
       timeout: BD_TIMEOUT_MS,
+      maxBuffer: BD_MAX_BUFFER_BYTES,
       stdio: ["ignore", "pipe", "pipe"],
     });
     return parseBdJson(out);
@@ -216,23 +220,49 @@ export function loadConfig(rootDir) {
   return {};
 }
 
-/** Load board state live from bd. Returns null if bd/state is unavailable. */
-export function loadFromBd(rootDir) {
+/**
+ * Load board state live from bd. Returns null if bd/state is unavailable.
+ * When `strict: true` (used by `--check`), every bd query (`open`, `in_progress`,
+ * `blocked`, `closed`, `deferred`, `ready`) must succeed and return a JSON array;
+ * any failure or non-array payload is recorded in `loadErrors` so `--check` fails
+ * closed while normal renders degrade gracefully.
+ */
+export function loadFromBd(rootDir, { strict = false } = {}) {
   if (!existsSync(join(rootDir, ".beads"))) return null;
 
-  const open = bdJson(["list", "--status=open", "-n", "0"], rootDir);
-  if (open === null) return null; // bd missing or broken — silent no-op upstream
+  const loadErrors = [];
+  const queryList = (label, args) => {
+    const result = bdJson(args, rootDir);
+    if (result === null) {
+      loadErrors.push(
+        `bd ${args.join(" ")} --json failed or returned unparseable output (${label})`,
+      );
+      return null;
+    }
+    if (!Array.isArray(result)) {
+      loadErrors.push(
+        `bd ${args.join(" ")} --json returned ${typeof result} instead of array (${label}) — bd upgrade or BD_JSON_ENVELOPE changed the schema?`,
+      );
+      return null;
+    }
+    return result;
+  };
+
+  const openRaw = queryList("open", ["list", "--status=open", "-n", "0"]);
+  if (openRaw === null && !strict) return null; // bd missing or broken — silent no-op upstream
+  const open = openRaw ?? [];
   const inProgress =
-    bdJson(["list", "--status=in_progress", "-n", "0"], rootDir) ?? [];
-  const blocked = bdJson(["list", "--status=blocked", "-n", "0"], rootDir) ?? [];
+    queryList("in_progress", ["list", "--status=in_progress", "-n", "0"]) ?? [];
+  const blocked =
+    queryList("blocked", ["list", "--status=blocked", "-n", "0"]) ?? [];
   const closed =
-    bdJson(["list", "--status=closed", "--all", "-n", "0"], rootDir) ?? [];
+    queryList("closed", ["list", "--status=closed", "--all", "-n", "0"]) ?? [];
   const deferred =
-    bdJson(["list", "--status=deferred", "-n", "0"], rootDir) ?? [];
+    queryList("deferred", ["list", "--status=deferred", "-n", "0"]) ?? [];
   // --limit 0: bd ready silently caps at 100 rows by default, with only a
   // stderr advisory (docs/BEADS.md gotcha 10) — without it, readyIds (and
   // the notes carried by ready output) truncate on large trackers.
-  const ready = bdJson(["ready", "--limit", "0"], rootDir) ?? [];
+  const ready = queryList("ready", ["ready", "--limit", "0"]) ?? [];
 
   const beads = buildBeadMap([open, blocked, inProgress, closed, deferred, ready]);
   const readyIds = new Set(
@@ -255,7 +285,9 @@ export function loadFromBd(rootDir) {
     repoUrl = null;
   }
 
-  return { beads, readyIds, repoUrl };
+  return strict
+    ? { beads, readyIds, repoUrl, loadErrors }
+    : { beads, readyIds, repoUrl };
 }
 
 /** Load board state from a fixture directory of captured bd JSON. */

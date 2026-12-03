@@ -89,15 +89,42 @@ All agents must follow these conventions when creating Memory MCP entities.
 Consistent naming is critical because Memory MCP uses keyword search, not
 embeddings — retrieval quality depends entirely on predictable entity names.
 
+**Canonical entity types.** Reuse the observed types below instead of inventing new
+ones (for example, always use `LessonLearned`, never `Lesson`):
+
 | Entity Type | Convention | Example | Created By |
 |-------------|-----------|---------|------------|
-| CompletedTicket | `CompletedTicket-{issue-number}` | `CompletedTicket-142` | Ticket Worker |
-| ReviewObservation | `Review-PR-{pr-number}` | `Review-PR-150` | PR Reviewer |
-| PatternDiscovered | `Pattern-{domain}-{short-name}` | `Pattern-auth-jwt-refresh` | Ticket Worker |
-| LessonLearned | `Lesson-{domain}-{short-name}` | `Lesson-db-n-plus-one-fix` | Ticket Worker |
+| CompletedTicket | `CompletedTicket-{bead-id}` | `CompletedTicket-gf-abc` | Worker, `/validate-memory` |
+| ReviewObservation | `Review-PR-{pr-number}` | `Review-PR-150` | PR Reviewer, Epic Reviewer |
+| PatternDiscovered | `Pattern-{domain}-{short-name}` | `Pattern-auth-jwt-refresh` | Worker, `/log-session` |
+| LessonLearned | `Lesson-{domain}-{short-name}` | `Lesson-db-n-plus-one-fix` | Worker, `/log-session` |
 | FeatureDecision | `Decision-{feature-name}` | `Decision-social-login` | Product Manager |
 | PrioritizationLogic | `Prioritization-{epic-name}` | `Prioritization-onboarding-flow` | Backlog Prioritizer |
 | QualityTrend | `Trend-{topic}` | `Trend-test-coverage-gaps` | PR Reviewer |
+| Project | `Project-{repo-short-name}` | `Project-my-app` | Bootstrap / operator |
+
+### Shared Graph Storage & Provenance Convention
+
+Do **not** commit an unconfigured `"memory"` entry (`npx -y @modelcontextprotocol/server-memory`
+without `MEMORY_FILE_PATH`) into repo `.mcp.json`: `npx` cache upgrades can
+silently isolate or wipe the graph across sessions. Instead, configure the
+Memory MCP server **machine-locally** (for example in a shared personal
+Antigravity plugin) with `MEMORY_FILE_PATH` pointing at a durable JSONL file
+outside this repo.
+
+When multiple repos on the same machine share one graph, every newly created
+entity MUST follow these provenance rules:
+
+1. **`search_nodes` first:** check whether an equivalent `Pattern-*` /
+   `Lesson-*` already exists before creating a duplicate.
+2. **Origin stamp (`origin:`):** append a final observation at creation time:
+   `origin: <repo> · YYYY-MM-DD · <writer>` (for example
+   `origin: my-app · 2026-12-03 · /log-session`). Validation checks presence of
+   an `origin:` observation anywhere in the list.
+3. **Project anchor (`originated_in`):** create a `Project-{repo}` entity (if
+   not already present) and link every new entity to it via
+   `create_relations` with `relationType: "originated_in"`. That lets queries
+   filter by repo on a shared graph without entity-name collisions.
 
 **The `{domain}` field** should match the ticket's epic label or primary
 domain area (e.g., `auth`, `db`, `ui`, `api`, `infra`, `ci`, `docs`).

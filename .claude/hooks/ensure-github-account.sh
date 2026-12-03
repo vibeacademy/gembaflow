@@ -49,20 +49,53 @@ tool_command=$(echo "$input" | jq -r '.tool_input.command // empty')
 # explicitly before those operations. This hook only enforces the two
 # cases where the command name itself is unambiguous about which
 # account should own it.
+#
+# Matching rules (command-only routing):
+#   - A subcommand counts only when it is INVOKED: at the start of the command
+#     or after ; & | ( ` or a newline (optionally behind VAR=value prefixes).
+#     Mentions inside quotes (grep/jq/sed patterns, echo text) are read-only
+#     and passthrough: they never switch the account. Heredoc body lines that
+#     begin with the subcommand text still count as invoked (cannot be told
+#     apart cheaply), which is what the next rule is for. At the start of the
+#     command or after a separator the shell keywords
+#     if/while/until/then/do/else/elif/time and { or ! may precede gh, and an
+#     optional -R <repo> / --repo <repo> sits between gh and pr.
+#   - If one command invokes BOTH a worker and a reviewer subcommand, the hook
+#     refuses (exit 2) instead of silently picking one. Split the command:
+#     write bodies to a file first, then post with --body-file in a separate
+#     call.
+# Known limits: a quoted regex alternation such as "x|gh pr comment" looks like
+# an invoked command after the pipe; wrapper prefixes such as xargs or sudo
+# before gh are not recognized and pass through unswitched.
 required_account=""
 case "$tool_name" in
   Bash)
-    case "$tool_command" in
-      *"gh pr create"*)
-        required_account="$WORKER_ACCOUNT"
-        ;;
-      *"gh pr review"*|*"gh pr comment"*)
-        required_account="$REVIEWER_ACCOUNT"
-        ;;
-      *)
-        exit 0
-        ;;
-    esac
+    nl=$'\n'
+    # Keywords/{/! must follow a separator and be followed by whitespace, so
+    # words that merely end in them (/x/redo, undo) never match.
+    invoke_prefix="(^|[;&|(\`${nl}])[[:space:]]*(([!{]|if|while|until|then|do|else|elif|time)[[:space:]]+)*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*"
+    gh_pr='gh([[:space:]]+(-R[[:space:]]*|--repo[=[:space:]])[^[:space:]]+)?[[:space:]]+pr[[:space:]]+'
+    invoke_end='([[:space:]]|$)'
+    wants_worker=0
+    wants_reviewer=0
+    if [[ "$tool_command" =~ ${invoke_prefix}${gh_pr}create${invoke_end} ]]; then
+      wants_worker=1
+    fi
+    if [[ "$tool_command" =~ ${invoke_prefix}${gh_pr}(review|comment)${invoke_end} ]]; then
+      wants_reviewer=1
+    fi
+    if [[ $wants_worker -eq 1 && $wants_reviewer -eq 1 ]]; then
+      echo "BLOCKED: this command invokes both PR creation (worker account) and PR review/comment (reviewer account)." >&2
+      echo "Refusing to guess which account should run it." >&2
+      echo "Split it: write any comment or review body to a file, then run each gh call in its own Bash command (post with --body-file)." >&2
+      exit 2
+    elif [[ $wants_worker -eq 1 ]]; then
+      required_account="$WORKER_ACCOUNT"
+    elif [[ $wants_reviewer -eq 1 ]]; then
+      required_account="$REVIEWER_ACCOUNT"
+    else
+      exit 0
+    fi
     ;;
   *)
     exit 0

@@ -101,6 +101,15 @@ case "$STACK" in
       fi
     fi
 
+    # Markdown lint (mirrors CI lint job when markdownlint-cli2 is installed)
+    if [ -f ".markdownlint.json" ]; then
+      if [ -x "node_modules/.bin/markdownlint-cli2" ]; then
+        run_check "markdownlint" npx --no-install markdownlint-cli2 '**/*.md' '!node_modules' '!starters/**'
+      elif command -v markdownlint-cli2 &>/dev/null; then
+        run_check "markdownlint" markdownlint-cli2 '**/*.md' '!node_modules' '!starters/**'
+      fi
+    fi
+
     # Test
     if grep -q '"vitest"' package.json 2>/dev/null; then
       run_check "vitest" $runner vitest run

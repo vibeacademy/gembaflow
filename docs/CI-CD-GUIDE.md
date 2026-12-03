@@ -160,23 +160,25 @@ branch database rather than the production database.
 
 ### Preview Deploy (`preview-deploy.yml`)
 
-Creates a preview environment on Render for every pull request. Comments the
-preview URL on the PR.
+Creates a preview environment on Render for pull requests whose title carries
+`[render preview]` (opt-in; see `docs/EPIC-BRANCH-WORKFLOW.md` § "Preview
+environments"). Comments the preview URL on the PR.
 
 **Required secrets:** `RENDER_API_KEY`, `RENDER_SERVICE_ID`
 
 A leading `Detect Deploy Config` job checks which secrets are set and
 publishes `render_configured` / `supabase_configured` outputs (secrets
 are not readable in job-level `if:` expressions, so downstream jobs gate
-on these outputs). When the Render secrets are missing, the
-`Deploy to Render Preview` job is **skipped** (neutral) instead of
-reporting green success without having deployed anything. Skipped jobs
-satisfy required status checks, so check names pinned in rulesets keep
-resolving.
+on these outputs). When the Render secrets are missing, or `[render preview]`
+is absent from the PR title, the `Deploy to Render Preview` job is
+**skipped** (neutral) instead of reporting green success or timing out waiting
+for a preview service that will never exist. Skipped jobs satisfy required
+status checks, so check names pinned in rulesets keep resolving.
 
 Render must also have the top-level `previews:` block with
-`generation: automatic` in `render.yaml` (already configured in this
-template).
+`generation: manual` in `render.yaml` (already configured in this
+template). Never place the literal `[render preview]` tag in commit subjects,
+or PR titles auto-filled from commits will trigger unintended previews.
 
 **Optional Supabase secrets** (for ephemeral PR databases):
 

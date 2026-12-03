@@ -230,9 +230,8 @@ When in doubt, agents:
 
 1. Human reviews agent's assessment
 2. Human performs final review
-3. Human approves PR
-4. Human merges PR
-5. Bead is closed with provenance (`bd close <id> --reason="PR #N merged to main after GO review"`) — only after `gh pr view <N> --json state,mergedAt` confirms the merge
+3. Human merges PR (the reviewer bot already approved it on GO; if the approval is stale after a push, re-review or approve by hand)
+4. Bead is closed with provenance (`bd close <id> --reason="PR #N merged to main after GO review"`) — only after `gh pr view <N> --json state,mergedAt` confirms the merge
 
 **Outcome**: Code merged, bead closed
 

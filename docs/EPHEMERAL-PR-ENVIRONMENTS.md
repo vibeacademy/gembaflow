@@ -1,8 +1,9 @@
 # Ephemeral PR Environments
 
-Every pull request gets its own isolated preview — a standalone Render
-web service connected to a dedicated Supabase branch database. When the
-PR closes, both are torn down automatically.
+Pull requests can spin up isolated opt-in previews (when the PR title contains
+`[render preview]`) — a standalone Render web service connected to a dedicated
+Supabase branch database. When the PR closes, both are torn down
+automatically.
 
 ---
 
@@ -18,11 +19,11 @@ PR closes, both are torn down automatically.
               ▼                                 ▼
 ┌──────────────────────────┐      ┌──────────────────────────────┐
 │   Supabase GitHub        │      │   Render Native Previews     │
-│   Integration            │      │   (previews: automatic)      │
+│   Integration            │      │   (previews: manual)         │
 │                          │      │                              │
 │   Creates branch DB      │      │   Creates preview service    │
-│   automatically via      │      │   automatically from         │
-│   webhook                │      │   render.yaml blueprint      │
+│   automatically via      │      │   only when PR title has     │
+│   webhook                │      │   [render preview]           │
 └────────────┬─────────────┘      └──────────────┬───────────────┘
              │                                    │
              └────────────────┬───────────────────┘
@@ -75,7 +76,7 @@ PR closes, both are torn down automatically.
 
 | Resource | Created By | Destroyed By |
 |----------|-----------|--------------|
-| Render preview service | Render (native, via the top-level `previews:` block with `generation: automatic` in `render.yaml`) | Render (automatic on PR close) |
+| Render preview service | Render (native, via the top-level `previews:` block with `generation: manual` in `render.yaml` and `[render preview]` in the PR title) | Render (automatic on PR close) |
 | Supabase branch database | Supabase GitHub integration (webhook) | `preview-cleanup.yml` via `supabase branches delete` |
 | Env var wiring between them | `preview-deploy.yml` (GitHub Actions) | N/A (destroyed with service) |
 
@@ -137,8 +138,10 @@ deploy.yml (prod) ───── RENDER_API_KEY
 Two things happen in parallel, triggered by the PR branch push:
 
 **Render** reads `render.yaml`, sees the top-level `previews:` block
-(`generation: automatic`), and spins up a preview service named
-`{base-service}-pr-{number}`.
+(`generation: manual`), and when the PR title carries `[render preview]`, spins
+up a preview service named `{base-service}-pr-{number}`. (When
+`[render preview]` is absent, `preview-deploy.yml` skips
+`Deploy to Render Preview` instead of polling for a non-existent service.)
 
 **Supabase** GitHub integration (configured in Supabase Dashboard >
 Settings > Integrations > GitHub) detects the new branch and creates an
