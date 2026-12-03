@@ -1,0 +1,77 @@
+{
+  "linear": {
+    "description": "Minimal, cool, keyboard-first tool aesthetic. Near-monochrome surfaces, tight tracking, restrained indigo accent, small radii. Suits dense B2B productivity software.",
+    "css_vars": {
+      "--primary": "#5E6AD2",
+      "--bg": "#FCFCFD",
+      "--surface": "#FFFFFF",
+      "--text": "#1A1B25",
+      "--text-muted": "#6B6F80",
+      "--border": "#E4E5EB",
+      "--radius": "6px",
+      "--font-heading": "'Inter', 'SF Pro Display', system-ui, sans-serif",
+      "--font-body": "'Inter', 'SF Pro Text', system-ui, sans-serif"
+    },
+    "body_class": "antialiased tracking-tight"
+  },
+  "notion": {
+    "description": "Warm, paper-like, document-first. Ivory background, warm greys, serif headings, understated pumpkin accent. Suits knowledge tools and calm reading surfaces.",
+    "css_vars": {
+      "--primary": "#D9730D",
+      "--bg": "#FFFEFC",
+      "--surface": "#F7F6F3",
+      "--text": "#37352F",
+      "--text-muted": "#787066",
+      "--border": "#E9E5DE",
+      "--radius": "4px",
+      "--font-heading": "'Charter', 'Iowan Old Style', Georgia, serif",
+      "--font-body": "ui-sans-serif, -apple-system, 'Segoe UI', sans-serif"
+    },
+    "body_class": "antialiased"
+  },
+  "stripe": {
+    "description": "Professional, trustworthy, finance-grade. Navy ink on white, cool blue-grey panels, blurple accent, generous whitespace. Suits payments, APIs, and enterprise-facing surfaces.",
+    "css_vars": {
+      "--primary": "#635BFF",
+      "--bg": "#FFFFFF",
+      "--surface": "#F6F9FC",
+      "--text": "#0A2540",
+      "--text-muted": "#425466",
+      "--border": "#E3E8EE",
+      "--radius": "8px",
+      "--font-heading": "'Sohne', 'Helvetica Neue', Arial, sans-serif",
+      "--font-body": "'Sohne', 'Helvetica Neue', Arial, sans-serif"
+    },
+    "body_class": "antialiased"
+  },
+  "vercel": {
+    "description": "Dark-mode-default, high-contrast, engineering-forward. Near-black canvas, hairline borders, cyan-blue accent, monospace-friendly. Suits developer tools and infrastructure dashboards.",
+    "css_vars": {
+      "--primary": "#0070F3",
+      "--bg": "#0A0A0A",
+      "--surface": "#111111",
+      "--text": "#EDEDED",
+      "--text-muted": "#888888",
+      "--border": "#262626",
+      "--radius": "8px",
+      "--font-heading": "'Geist', 'Inter', system-ui, sans-serif",
+      "--font-body": "'Geist', 'Inter', system-ui, sans-serif"
+    },
+    "body_class": "antialiased"
+  },
+  "consumer-warm": {
+    "description": "Friendly, rounded, approachable consumer feel. Cream background, soft shadows, terracotta accent, large radii, rounded type. Suits consumer apps, wellness, community products.",
+    "css_vars": {
+      "--primary": "#E0562F",
+      "--bg": "#FFF9F2",
+      "--surface": "#FFFFFF",
+      "--text": "#33272A",
+      "--text-muted": "#8C7A72",
+      "--border": "#F0E2D6",
+      "--radius": "16px",
+      "--font-heading": "'Nunito', 'Avenir Next', 'Trebuchet MS', system-ui, sans-serif",
+      "--font-body": "'Nunito', 'Avenir Next', 'Trebuchet MS', system-ui, sans-serif"
+    },
+    "body_class": "antialiased"
+  }
+}

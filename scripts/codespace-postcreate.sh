@@ -109,31 +109,20 @@ if ! bash "${SCRIPT_DIR}/check-bd.sh" --quiet 2>/dev/null; then
 fi
 
 # ---------------------------------------------------------------------------
-# .claude/settings.local.json — materialize from template on fresh forks.
+# .agents/plugins/gembaflow-flow/ — verify Antigravity plugin & hook bits.
 #
-# Claude Code only reads settings.json / settings.local.json; the template
-# at .claude/settings.template.json holds the canonical bd permission block
-# (deny bd edit/create-form/delete; ask on bd dolt push/pull/init), the
-# Stop + SessionStart board-render hooks, and the SessionStart bd prime hook.
-# Without a live settings file none of those gates are active. Copy the
-# template once — byte-for-byte, no modifications — so they are live for the
-# operator's first Claude Code session, before /bootstrap is ever typed.
-#
-# Guard: skip if either live settings file already exists (no clobber for
-# forks that maintain their own settings) or the template is absent.
-# Idempotent across Codespace rebuilds.
+# Antigravity loads the workspace plugin automatically from
+# .agents/plugins/gembaflow-flow/. Verify hooks.json exists and ensure
+# hook scripts are executable on container boot so safety guards, account
+# routing, bd prime, and board regeneration work immediately.
 # ---------------------------------------------------------------------------
-_settings_copied=false
-if [ ! -f ".claude/settings.json" ] && [ ! -f ".claude/settings.local.json" ]; then
-    if [ -f ".claude/settings.template.json" ]; then
-        if cp ".claude/settings.template.json" ".claude/settings.local.json" 2>/dev/null; then
-            _settings_copied=true
-        else
-            note_warning "Could not copy .claude/settings.template.json to .claude/settings.local.json; bd permission gates and board hooks are inactive. Fix manually: \`cp .claude/settings.template.json .claude/settings.local.json\`."
-        fi
-    else
-        note_warning ".claude/settings.template.json not found; bd permission gates and board hooks are inactive. This file is required for a correct Codespace setup."
-    fi
+_plugin_ready=false
+_hooks_json=".agents/plugins/gembaflow-flow/hooks.json"
+if [ -f "$_hooks_json" ]; then
+    _plugin_ready=true
+    chmod +x .agents/plugins/gembaflow-flow/hooks/*.sh 2>/dev/null || true
+else
+    note_warning "$_hooks_json not found; Antigravity safety gates, account guard, and board hooks are inactive."
 fi
 
 # ---------------------------------------------------------------------------
@@ -152,25 +141,22 @@ fi
     echo ""
     echo "Your Codespace is ready. **Next step:**"
     echo ""
-    echo "1. Open the Claude Code sidebar (left edge of VS Code)."
-    echo "2. Type \`/bootstrap\` to walk through product → architecture → agent specialization → workflow activation."
+    echo "1. Open this workspace in Antigravity (or your IDE agent)."
+    echo "2. Run \`/bootstrap\` to walk through product → architecture → agent specialization → workflow activation."
     echo ""
     echo "After \`/bootstrap\`, you'll have a populated PRD, roadmap, technical architecture, specialized agents, and a Ready column."
     echo ""
     echo "---"
     echo ""
-    echo "## Claude Code settings"
+    echo "## Antigravity workspace plugin"
     echo ""
-    if [ "$_settings_copied" = "true" ]; then
-        echo "Claude Code settings materialized from \`.claude/settings.template.json\` → \`.claude/settings.local.json\`."
-        echo "bd permission gates (deny destructive commands; ask before sync operations), the beads context hook,"
+    if [ "$_plugin_ready" = "true" ]; then
+        echo "Antigravity workspace plugin verified at \`.agents/plugins/gembaflow-flow/\` (\`hooks.json\` present and hook scripts executable)."
+        echo "Safety guards, GitHub bot account routing, the beads context hook,"
         echo "and the board-render hooks are all active."
     else
-        if [ -f ".claude/settings.json" ] || [ -f ".claude/settings.local.json" ]; then
-            echo "Pre-existing Claude Code settings detected — template not copied (no clobber)."
-            echo "Verify that your settings include the bd permission gates and board-render hooks from"
-            echo "\`.claude/settings.template.json\` if you have not merged them already."
-        fi
+        echo "Antigravity plugin hooks manifest (\`$_hooks_json\`) was not found."
+        echo "Restore \`.agents/plugins/gembaflow-flow/\` from upstream before running agents."
     fi
     echo ""
     echo "---"

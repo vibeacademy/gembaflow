@@ -156,35 +156,43 @@ Once bootstrap is complete, use the standard workflow:
 
 Use `/report-issue` to send structured bug reports or suggestions back to the
 upstream Gemba Flow maintainers. This creates a feedback loop that helps improve
-the framework for everyone. See [`.claude/commands/report-issue.md`](.claude/commands/report-issue.md) for details.
+the framework for everyone. See [`.agents/plugins/gembaflow-flow/skills/report-issue/SKILL.md`](.agents/plugins/gembaflow-flow/skills/report-issue/SKILL.md) for details.
 
 ## Project Structure
 
 ```
 your-project/
-├── .claude/
-│   ├── agents/                 # Agent definitions
+├── .agents/plugins/gembaflow-flow/
+│   ├── plugin.json             # Plugin manifest (v2.0.0)
+│   ├── hooks.json              # Antigravity lifecycle hooks
+│   ├── agents/                 # Subagent definitions (16 specialists)
 │   │   ├── agile-product-manager.md
 │   │   ├── agile-backlog-prioritizer.md
 │   │   ├── github-ticket-worker.md
+│   │   ├── bead-worker.md
 │   │   ├── pr-reviewer.md
+│   │   ├── epic-reviewer.md
 │   │   ├── quality-engineer.md
 │   │   ├── system-architect.md
-│   │   └── devops-engineer.md
-│   ├── commands/               # Slash commands
-│   │   ├── bootstrap-product.md
-│   │   ├── bootstrap-architecture.md
-│   │   ├── bootstrap-agents.md
-│   │   ├── bootstrap-workflow.md
-│   │   ├── groom-backlog.md
-│   │   ├── work-ticket.md
-│   │   └── ... (other commands)
-│   └── settings.local.json     # MCP configuration
+│   │   └── ...
+│   ├── skills/                 # Slash commands & skills
+│   │   ├── bootstrap-product/SKILL.md
+│   │   ├── bootstrap-architecture/SKILL.md
+│   │   ├── bootstrap-agents/SKILL.md
+│   │   ├── bootstrap-workflow/SKILL.md
+│   │   ├── groom-backlog/SKILL.md
+│   │   ├── work-ticket/SKILL.md
+│   │   ├── deliver/SKILL.md
+│   │   ├── validate-epic/SKILL.md
+│   │   └── ...
+│   ├── hooks/                  # Safety guard, account router, bd hooks
+│   ├── rules/AGENTS.md         # Framework workspace rules
+│   └── workflows/              # Dynamic Python workflows
 ├── docs/
 │   ├── PRODUCT-REQUIREMENTS.md # Created in Phase 1
 │   ├── PRODUCT-ROADMAP.md      # Created in Phase 1
 │   └── TECHNICAL-ARCHITECTURE.md # Created in Phase 2
-├── CLAUDE.md                   # Project configuration
+├── AGENTS.md                   # Project configuration & rules
 ├── bootstrap.sh                # Bootstrap wizard
 └── README.md                   # This file
 ```
@@ -199,7 +207,7 @@ This template **requires** trunk-based development:
 - All changes via pull requests
 - Human performs final merge
 
-The agent workflow depends on this structure. See [docs/BRANCHING-STRATEGY.md](./docs/BRANCHING-STRATEGY.md) for the reasoning and [CLAUDE.md](./CLAUDE.md) for the rules.
+The agent workflow depends on this structure. See [docs/BRANCHING-STRATEGY.md](./docs/BRANCHING-STRATEGY.md) for the reasoning and [AGENTS.md](./AGENTS.md) for the rules.
 
 ### GitHub Configuration
 
@@ -289,18 +297,18 @@ servers are connected.
 
 ### Adding Project-Specific Context
 
-After bootstrap, you can further refine agents by editing their definitions in `.claude/agents/`. Look for `<!-- TEMPLATE: ... -->` comments indicating where to add project-specific context.
+After bootstrap, you can further refine agents by editing their definitions in `.agents/plugins/gembaflow-flow/agents/`. Look for `<!-- TEMPLATE: ... -->` comments indicating where to add project-specific context.
 
-### Adding Custom Commands
+### Adding Custom Skills
 
-Create new `.md` files in `.claude/commands/` following the existing patterns.
+Create new skill folders (`<name>/SKILL.md`) in `.agents/plugins/gembaflow-flow/skills/` following the existing patterns.
 
 ### Extending the Workflow
 
 The agent workflow can be extended by:
-1. Adding new agents in `.claude/agents/`
-2. Creating commands that invoke them
-3. Updating CLAUDE.md with new handoff protocols
+1. Adding new agents in `.agents/plugins/gembaflow-flow/agents/`
+2. Creating skills that invoke them
+3. Updating `AGENTS.md` with new handoff protocols
 
 ## Philosophy
 
@@ -371,8 +379,7 @@ Scope lock is a formal checkpoint that signals MVP scope is finalized and develo
 - Run phases in order: Product → Architecture → Agents → Workflow
 
 **"GitHub token not configured"**
-- Set `GITHUB_TOKEN` environment variable
-- Or configure in `.claude/settings.local.json`
+- Set `GITHUB_TOKEN` environment variable or authenticate via `gh auth login`
 
 ### Workflow Issues
 

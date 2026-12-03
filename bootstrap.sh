@@ -19,7 +19,8 @@ CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
 # Status file to track progress
-STATUS_FILE=".claude/.bootstrap-status"
+STATUS_FILE=".gembaflow-meta/.bootstrap-status"
+mkdir -p .gembaflow-meta
 
 # Dual-read shim for the agile-flow → Gemba Flow env-var rebrand.
 # Prefers GEMBAFLOW_*, falls back to the deprecated AGILE_FLOW_*.
@@ -215,11 +216,11 @@ phase0_environment() {
     echo ""
     echo "This phase ensures your local environment has everything Gemba Flow"
     echo "needs before we start defining your product. It covers:"
-    echo "  - Required CLI tools (gh, claude)"
+    echo "  - Required CLI tools (gh, jq, node)"
     echo "  - GitHub account authentication (human + bot accounts)"
     echo "  - Git identity configuration"
     echo "  - Git hooks for policy enforcement"
-    echo "  - MCP server configuration for Claude Code"
+    echo "  - Antigravity workspace plugin + MCP configuration"
     echo "  - Pinned bd (beads) CLI install + version gate"
     echo ""
     echo "Every step is idempotent — you can re-run this phase safely."
@@ -251,27 +252,14 @@ phase0_environment() {
     fi
 
     # -----------------------------------------------------------------------
-    #  Step 2: Verify Claude Code CLI is installed
+    #  Step 2: Verify Antigravity plugin manifest is present
     # -----------------------------------------------------------------------
-    print_step 2 $total_steps "Verify Claude Code CLI (claude) is installed"
+    print_step 2 $total_steps "Verify Antigravity plugin (.agents/plugins/gembaflow-flow) is present"
 
-    if command -v claude &>/dev/null; then
-        print_success "Claude Code CLI found at $(command -v claude)"
-    elif [ -x "$HOME/.claude/local/claude" ]; then
-        print_success "Claude Code CLI found at ~/.claude/local/claude"
-        print_info "Tip: Add ~/.claude/local to your PATH for easier access."
+    if [ -f ".agents/plugins/gembaflow-flow/plugin.json" ]; then
+        print_success "Antigravity plugin found at .agents/plugins/gembaflow-flow"
     else
-        print_error "Claude Code CLI is not installed."
-        echo ""
-        echo "  Claude Code is the AI coding agent that powers Gemba Flow."
-        echo ""
-        echo "  Install it with:"
-        echo "    npm install -g @anthropic-ai/claude-code"
-        echo ""
-        echo "  For full instructions see:"
-        echo "    https://docs.anthropic.com/en/docs/claude-code"
-        echo ""
-        echo "  After installing, re-run this script."
+        print_error "Antigravity plugin manifest missing at .agents/plugins/gembaflow-flow/plugin.json"
         return 1
     fi
 
@@ -692,11 +680,11 @@ phase0_environment() {
     fi
 
     if [ "$mcp_needs_create" = true ]; then
-        if [ -f ".claude/settings.template.json" ]; then
+        if [ -f ".agents/plugins/gembaflow-flow/plugin.json" ]; then
             print_warning ".mcp.json not found or being reset."
             echo ""
             echo "  Gemba Flow uses MCP (Model Context Protocol) servers to give"
-            echo "  Claude Code access to GitHub, memory, and other integrations."
+            echo "  Antigravity access to memory and reasoning integrations."
             echo ""
             print_info "Creating .mcp.json with default MCP servers..."
 
@@ -716,8 +704,8 @@ phase0_environment() {
 MCPEOF
             print_success "Created .mcp.json with default MCP servers."
         else
-            print_warning ".claude/settings.template.json not found — skipping .mcp.json creation."
-            print_info "You can create .mcp.json manually. See Claude Code docs for format."
+            print_warning ".agents/plugins/gembaflow-flow/plugin.json not found — skipping .mcp.json creation."
+            print_info "You can create .mcp.json manually for your MCP servers."
         fi
     fi
 
@@ -1012,36 +1000,28 @@ phase4_workflow() {
 
     # -------------------------------------------------------------------
     #  Assistant mode selection (#406)
-    #  Idempotent: if a mode is already set in either settings.json or
-    #  mode.local, skip without overwriting.
+    # -------------------------------------------------------------------
+    #  Assistant mode selection (shared default in .agents/plugins/gembaflow-flow/rules/AGENTS.md,
+    #  personal override in gitignored .agents/mode.local)
     # -------------------------------------------------------------------
     echo ""
     print_info "Assistant mode selection..."
-    local settings_file=".claude/settings.json"
-    local mode_local=".claude/mode.local"
-    local existing_settings_mode=""
+    local mode_dir=".agents/plugins/gembaflow-flow/skills/mode/references"
+    local mode_local=".agents/mode.local"
     local existing_local_mode=""
-    if [ -f "$settings_file" ] && command -v jq >/dev/null 2>&1; then
-        existing_settings_mode=$(jq -r '.assistantMode // empty' "$settings_file" 2>/dev/null)
-    fi
     if [ -f "$mode_local" ]; then
         existing_local_mode=$(tr -d '[:space:]' < "$mode_local")
     fi
 
-    if [ -n "$existing_settings_mode" ] || [ -n "$existing_local_mode" ]; then
-        if [ -n "$existing_settings_mode" ]; then
-            print_success "Mode already set in settings.json: ${existing_settings_mode} — leaving as-is."
-        fi
-        if [ -n "$existing_local_mode" ]; then
-            print_success "Local mode override already set: ${existing_local_mode} — leaving as-is."
-        fi
+    if [ -n "$existing_local_mode" ]; then
+        print_success "Local mode override already set: ${existing_local_mode} — leaving as-is."
     else
         echo ""
-        echo "The main Claude session can run in one of several modes that bias"
+        echo "The main Antigravity session can run in one of several modes that bias"
         echo "its tone and verbosity. Sub-agents are unaffected. Available modes:"
         echo ""
-        if [ -d ".claude/modes" ]; then
-            for mode_file in .claude/modes/*.md; do
+        if [ -d "$mode_dir" ]; then
+            for mode_file in "$mode_dir"/*.md; do
                 [ -f "$mode_file" ] || continue
                 local mode_name="${mode_file##*/}"
                 mode_name="${mode_name%.md}"
@@ -1052,33 +1032,16 @@ phase4_workflow() {
             done
         fi
         echo ""
-        echo "You can set the mode for the whole team (committed to"
-        echo ".claude/settings.json) or just for yourself on this machine"
-        echo "(written to .claude/mode.local, which is gitignored)."
+        echo "You can write a personal override to .agents/mode.local (gitignored) or run /mode later."
         echo ""
         read -p "Mode name (or press Enter to skip and use 'default'): " selected_mode
         if [ -n "$selected_mode" ]; then
-            if [ ! -f ".claude/modes/${selected_mode}.md" ]; then
+            if [ ! -f "${mode_dir}/${selected_mode}.md" ]; then
                 print_warning "Unknown mode: ${selected_mode}. Skipping. Run /mode list later to see options."
             else
-                read -p "Set this for [t]eam (settings.json) or just [p]ersonal (mode.local)? [t/p]: " mode_scope
-                case "$mode_scope" in
-                    t|T)
-                        if [ -f "$settings_file" ] && command -v jq >/dev/null 2>&1; then
-                            jq --arg m "$selected_mode" '.assistantMode = $m' "$settings_file" \
-                                > "$settings_file.tmp" && mv "$settings_file.tmp" "$settings_file"
-                            print_success "Set assistantMode='${selected_mode}' in $settings_file (team-shared)."
-                        else
-                            print_warning "$settings_file not found or jq unavailable; falling back to mode.local."
-                            echo "$selected_mode" > "$mode_local"
-                            print_success "Wrote mode '${selected_mode}' to $mode_local."
-                        fi
-                        ;;
-                    p|P|*)
-                        echo "$selected_mode" > "$mode_local"
-                        print_success "Wrote mode '${selected_mode}' to $mode_local (personal, gitignored)."
-                        ;;
-                esac
+                mkdir -p .agents
+                echo "$selected_mode" > "$mode_local"
+                print_success "Wrote mode '${selected_mode}' to $mode_local (personal, gitignored)."
             fi
         else
             print_info "No mode selected; main session will use 'default' behavior."
@@ -1116,7 +1079,7 @@ show_completion() {
     echo "Your Gemba Flow project is ready for development!"
     echo ""
     echo -e "${CYAN}Next steps:${NC}"
-    echo "  1. Start Claude Code: ${GREEN}claude${NC}"
+    echo "  1. Open this workspace in Antigravity (plugin .agents/plugins/gembaflow-flow loads automatically)"
     echo "  2. Check tracker status: ${GREEN}/sprint-status${NC}"
     echo "  3. Pick up first ticket: ${GREEN}/work-ticket${NC}"
     echo ""
@@ -1130,7 +1093,7 @@ show_completion() {
     echo "  /mode              - Select main-session assistant mode"
     echo ""
     echo -e "${CYAN}Documentation:${NC}"
-    echo "  - CLAUDE.md - Project configuration"
+    echo "  - AGENTS.md - Project configuration"
     echo "  - docs/PRODUCT-REQUIREMENTS.md - Your PRD"
     echo "  - docs/PRODUCT-ROADMAP.md - Your roadmap"
     echo "  - docs/TECHNICAL-ARCHITECTURE.md - Your architecture"

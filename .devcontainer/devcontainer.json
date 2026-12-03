@@ -10,7 +10,7 @@
   // Pinned to noble (24.04 LTS) so the underlying OS doesn't drift.
   "image": "mcr.microsoft.com/devcontainers/base:noble",
 
-  // Tool versions match what the project expects (see CLAUDE.md).
+  // Tool versions match what the project expects (see AGENTS.md).
   "features": {
     "ghcr.io/devcontainers/features/python:1": {
       "version": "3.12"
@@ -48,22 +48,6 @@
   //     of a raw 403. Do NOT re-add `administration` here — the ruleset
   //     POST is its only consumer and it stays behind an explicit
   //     operator-run step.
-  //   - vscode.extensions: preinstall Claude Code (provides `claude` CLI and
-  //     sidebar UI). Deliberately UNPINNED: the devcontainer `extensions`
-  //     field accepts only `publisher.name` or `publisher.name@<exact>` —
-  //     a semver range like `@^1` is an invalid version request and the
-  //     install silently no-ops (gembaflow#681). Exact pins are rejected
-  //     too: the extension tracks the fast-moving claude CLI, and a stale
-  //     pin is a worse failure than drift (risk R5, accepted for v1 —
-  //     workshop runs are the canary; pin to last-known-good only if one
-  //     breaks).
-  "customizations": {
-    "vscode": {
-      "extensions": [
-        "anthropic.claude-code"
-      ]
-    }
-  },
 
   // Single postCreate orchestrator. Idempotent, non-interactive,
   // fail-tolerant on non-blocking warnings (surfaced via WELCOME.md).

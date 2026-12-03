@@ -167,7 +167,7 @@ EOF
 scenario_modified_agents() {
   log_info "Applying scenario: modified-agents"
   
-  if [ -f ".claude/agents/github-ticket-worker.md" ]; then
+  if [ -f ".agents/plugins/gembaflow-flow/agents/github-ticket-worker.md" ]; then
     # Add custom section to worker
     {
       echo ""
@@ -177,9 +177,9 @@ scenario_modified_agents() {
       echo "- Prefer functional components over class components"
       echo "- Use Tailwind CSS for styling"
       echo "- All API routes must have Zod validation"
-    } >> .claude/agents/github-ticket-worker.md
+    } >> .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md
     
-    git add .claude/agents/github-ticket-worker.md 2>/dev/null || true
+    git add .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md 2>/dev/null || true
     log_info "Modified github-ticket-worker.md with custom guidelines"
   else
     log_warn "Agent file not found, skipping"
@@ -187,11 +187,11 @@ scenario_modified_agents() {
 }
 
 # Scenario: modified-commands
-# Simulates user who customized command files
+# Simulates user who customized skill files
 scenario_modified_commands() {
   log_info "Applying scenario: modified-commands"
   
-  if [ -f ".claude/commands/work-ticket.md" ]; then
+  if [ -f ".agents/plugins/gembaflow-flow/skills/work-ticket/SKILL.md" ]; then
     # Add custom section
     {
       echo ""
@@ -201,12 +201,12 @@ scenario_modified_commands() {
       echo "1. Check #dev-standup Slack for blockers"
       echo "2. Verify Figma designs are approved"
       echo "3. Update ticket status in Linear"
-    } >> .claude/commands/work-ticket.md
+    } >> .agents/plugins/gembaflow-flow/skills/work-ticket/SKILL.md
     
-    git add .claude/commands/work-ticket.md 2>/dev/null || true
-    log_info "Modified work-ticket.md with custom workflow"
+    git add .agents/plugins/gembaflow-flow/skills/work-ticket/SKILL.md 2>/dev/null || true
+    log_info "Modified work-ticket/SKILL.md with custom workflow"
   else
-    log_warn "Command file not found, skipping"
+    log_warn "Skill file not found, skipping"
   fi
 }
 
@@ -220,11 +220,11 @@ scenario_has_overrides() {
 # One path per line, relative to repo root
 
 # Custom agent modifications
-.claude/agents/github-ticket-worker.md
-.claude/agents/pr-reviewer.md
+.agents/plugins/gembaflow-flow/agents/github-ticket-worker.md
+.agents/plugins/gembaflow-flow/agents/pr-reviewer.md
 
-# Team-specific commands
-.claude/commands/work-ticket.md
+# Team-specific skills
+.agents/plugins/gembaflow-flow/skills/work-ticket/SKILL.md
 
 # Custom CI workflow
 .github/workflows/custom-deploy.yml
@@ -245,9 +245,9 @@ scenario_uncommitted_framework() {
     log_info "Modified scripts/doctor.sh (uncommitted)"
   fi
   
-  if [ -f ".claude/agents/pr-reviewer.md" ]; then
-    echo "" >> .claude/agents/pr-reviewer.md
-    echo "<!-- Local testing note -->" >> .claude/agents/pr-reviewer.md
+  if [ -f ".agents/plugins/gembaflow-flow/agents/pr-reviewer.md" ]; then
+    echo "" >> .agents/plugins/gembaflow-flow/agents/pr-reviewer.md
+    echo "<!-- Local testing note -->" >> .agents/plugins/gembaflow-flow/agents/pr-reviewer.md
     log_info "Modified pr-reviewer.md (uncommitted)"
   fi
   

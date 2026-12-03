@@ -36,8 +36,11 @@ if [ -f ".mcp.json" ]; then
     fi
 fi
 
-# Validate settings files
-for file in .claude/*.json .claude/**/*.json; do
+# Validate Antigravity plugin and workflow JSON manifests
+for file in \
+    .agents/plugins/gembaflow-flow/plugin.json \
+    .agents/plugins/gembaflow-flow/hooks.json \
+    .agents/plugins/gembaflow-flow/workflows/*.workflow.json; do
     if [ -f "$file" ]; then
         if ! validate_json "$file"; then
             ERRORS=$((ERRORS + 1))

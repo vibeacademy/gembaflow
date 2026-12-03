@@ -52,58 +52,36 @@ token is compromised, the blast radius is limited to that account's permissions.
 
 **How it works**: Each account has its own GitHub PAT with scoped permissions.
 The `gh auth switch` command selects the active account. A pre-tool-use hook
-(`.claude/hooks/ensure-github-account.sh`) automatically switches to the
-correct account before PR operations.
+(`.agents/plugins/gembaflow-flow/hooks/ensure-github-account-agy.sh`)
+automatically switches to the correct account before PR operations.
 
 ---
 
-## Layer 2: Claude Code Permission Boundaries
+## Layer 2: Antigravity Plugin Hook Boundaries
 
-Claude Code enforces tool-level access control through
-`.claude/settings.template.json`.
+Antigravity enforces tool-level access control through
+`.agents/plugins/gembaflow-flow/hooks.json` and
+`.agents/plugins/gembaflow-flow/hooks/safety-guard.sh`.
 
 ### Explicit Deny Rules
 
-```json
-"deny": [
-  "Read(.env)",
-  "Read(.env.*)",
-  "Read(*.key)",
-  "Read(*credentials*)",
-  "Read(*secret*)",
-  "Write(.env)",
-  "Write(.env.*)",
-  "Bash(gh pr merge:*)"
-]
-```
+The `safety-guard.sh` PreToolUse hook inspects `run_command`, `read_file`,
+`edit_file`, and `write_file` payloads and returns `{"decision":"deny"}` for:
 
-**What each rule prevents**:
+- **Secret files**: `.env`, `.env.*` (excluding `.env.example`/`.sample`/`.template`), `*.key`, `*.pem`, `credentials.json`, `secrets.json`, `*secret*`, `*credentials*`
+- **Beads JSONL internals**: direct reads/writes/shell access to `.beads/*.jsonl` (agents must use `bd show`/`bd list --json`)
+- **Merge prohibition**: `gh pr merge` (with or without `-R`/`--repo`), backed by `--no-verify`, `bd edit`, `bd create-form`, and `bd delete` blocks
 
-- **Secret file access**: Agents cannot read or write `.env`, credential files,
-  or key files. This prevents accidental exposure of API keys, database URLs,
-  and other secrets in commits, PR descriptions, or log output.
-
-- **Merge prohibition**: The `Bash(gh pr merge:*)` pattern is denied at the
-  framework level. Even if an agent's instructions say "merge", the platform
-  will block the `gh pr merge` command. This is the hard enforcement behind
-  the "only humans merge" rule.
-
-**Why deny rules beat allow rules**: An allow-list can have gaps. A deny rule
-on merge is explicit and survives any future changes to the allow list.
-
-### Scoped Allow Rules
-
-The allow list explicitly enumerates which bash commands, web domains, and MCP
-tools agents may use. Commands not on the list require human approval. This
-prevents agents from running arbitrary shell commands or accessing unauthorized
-services.
+**Why hard PreToolUse deny rules matter**: Even if a prompt tries to bypass
+guidelines, `safety-guard.sh` rejects dangerous tool calls before execution.
 
 ---
 
 ## Layer 3: Agent Policy Controls
 
-These controls are embedded in agent definition files (`.claude/agents/*.md`)
-and enforce behavioral rules through system prompts.
+These controls are embedded in agent definition files
+(`.agents/plugins/gembaflow-flow/agents/*.md`) and enforce behavioral rules
+through system prompts.
 
 ### NON-NEGOTIABLE PROTOCOL Blocks
 
@@ -216,7 +194,8 @@ wastes minutes of CI and creates noise in PR check status. The pre-push hook
 catches failures locally before they waste shared resources.
 
 The hook is enabled via `git config core.hooksPath scripts/hooks`. The
-`--no-verify` bypass is explicitly forbidden in CLAUDE.md.
+`--no-verify` bypass is explicitly forbidden in `AGENTS.md` and enforced by
+`.agents/plugins/gembaflow-flow/hooks/safety-guard.sh`.
 
 ---
 

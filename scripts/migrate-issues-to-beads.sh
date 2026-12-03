@@ -6,7 +6,7 @@
 # issues migrated, idempotent, keyed by --external-ref). Nothing in this
 # script is fork-specific: the repo is parameterized, the external-ref
 # prefix is an option, and every framework convention it encodes lives in
-# CLAUDE.md § "Work-Item Tracking (Beads)" and docs/BEADS.md.
+# AGENTS.md § "Work-Item Tracking (Beads)" and docs/BEADS.md.
 #
 # Usage:
 #   scripts/migrate-issues-to-beads.sh [options]                # dry-run (default)
@@ -237,18 +237,18 @@ close_github_issues() {
   local ghref bead _title n signpost
   log "== Step 6: closing migrated GitHub issues (labels + pointer comments)"
   gh ${gh_repo_args[@]+"${gh_repo_args[@]}"} label create migrated-to-beads --color BFD4F2 \
-    --description "Tracked in beads now; see CLAUDE.md" 2>/dev/null || true
+    --description "Tracked in beads now; see AGENTS.md" 2>/dev/null || true
   while IFS=$'\t' read -r ghref bead _title; do
     case "$ghref" in "$REF_PREFIX"*) : ;; *) continue ;; esac
     n="${ghref#"$REF_PREFIX"}"
-    gh ${gh_repo_args[@]+"${gh_repo_args[@]}"} issue comment "$n" --body "Migrated to beads as \`$bead\` (\`bd show $bead\`; boards: \`.gembaflow-boards/kanban.html\`). GitHub Issues are no longer this repo's tracker — see CLAUDE.md." >/dev/null
+    gh ${gh_repo_args[@]+"${gh_repo_args[@]}"} issue comment "$n" --body "Migrated to beads as \`$bead\` (\`bd show $bead\`; boards: \`.gembaflow-boards/kanban.html\`). GitHub Issues are no longer this repo's tracker — see AGENTS.md." >/dev/null
     gh ${gh_repo_args[@]+"${gh_repo_args[@]}"} issue edit "$n" --add-label migrated-to-beads >/dev/null
     gh ${gh_repo_args[@]+"${gh_repo_args[@]}"} issue close "$n" --reason "not planned" >/dev/null
     log "closed #$n -> $bead"
   done < "$ID_MAP"
   signpost=$(gh ${gh_repo_args[@]+"${gh_repo_args[@]}"} issue create \
     --title "Issue tracker moved to beads (bd) — do not file issues here" \
-    --body "This repo's tracker is beads (\`bd\`), a local-first tracker synced via a hidden git ref. GitHub Issues are closed and no longer groomed. See CLAUDE.md § \"Work-Item Tracking (Beads)\" and docs/BEADS.md. Boards: \`.gembaflow-boards/\` (generated locally).")
+    --body "This repo's tracker is beads (\`bd\`), a local-first tracker synced via a hidden git ref. GitHub Issues are closed and no longer groomed. See AGENTS.md § \"Work-Item Tracking (Beads)\" and docs/BEADS.md. Boards: \`.gembaflow-boards/\` (generated locally).")
   gh ${gh_repo_args[@]+"${gh_repo_args[@]}"} issue pin "$signpost" 2>/dev/null \
     || log "WARN: could not pin signpost $signpost (needs maintainer perms)"
   log "signpost issue: $signpost"

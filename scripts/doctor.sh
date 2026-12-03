@@ -4,7 +4,7 @@
 #
 # Validates the full configuration needed for the workshop:
 #   CLI tools, git config, GitHub auth, MCP config, Claude settings,
-#   CLAUDE.md placeholders, bootstrap status, and docs.
+#   AGENTS.md placeholders, bootstrap status, and docs.
 #
 # Usage:
 #   bash scripts/doctor.sh          # standalone
@@ -174,7 +174,7 @@ fi
 # ═══════════════════════════════════════════════════════════════════
 #  0.5. Clone Freshness (vs origin)
 # ═══════════════════════════════════════════════════════════════════
-# Mirrors the early step in .claude/commands/doctor.md (#430): a stale clone
+# Mirrors the early step in .agents/plugins/gembaflow-flow/skills/doctor/SKILL.md (#430): a stale clone
 # is a silent failure mode that can produce obsolete plans and missing-file
 # diagnostics whose root cause is "you needed to git pull an hour ago." This
 # check surfaces the gap before anything else relies on the local state.
@@ -234,15 +234,9 @@ else
     fail "CLI Tools" "gh not found" "brew install gh  or  https://cli.github.com"
 fi
 
-# claude (FAIL)
-if CLAUDE_CMD=$(resolve_cmd claude); then
-    pass "CLI Tools" "claude found at $CLAUDE_CMD"
-else
-    if [[ "${CODESPACES:-}" == "true" ]] || [[ "${TERM_PROGRAM:-}" == "vscode" ]]; then
-        pass "CLI Tools" "claude CLI (IDE-provided via Claude Code extension)"
-    else
-        fail "CLI Tools" "claude not found" "npm install -g @anthropic-ai/claude-code"
-    fi
+# antigravity plugin present (PASS/INFO)
+if [ -f ".agents/plugins/gembaflow-flow/plugin.json" ]; then
+    pass "Workspace Plugin" ".agents/plugins/gembaflow-flow plugin manifest present"
 fi
 
 # jq (FAIL)
@@ -455,61 +449,50 @@ else
 fi
 
 # ═══════════════════════════════════════════════════════════════════
-#  5. Claude Settings
+#  5. Antigravity Plugin & Hooks
 # ═══════════════════════════════════════════════════════════════════
-section "Claude Settings"
+section "Antigravity Plugin"
 
-settings_file=".claude/settings.local.json"
-if [ -f "$settings_file" ]; then
-    pass "Claude Settings" "$settings_file exists"
+hooks_file=".agents/plugins/gembaflow-flow/hooks.json"
+if [ -f "$hooks_file" ]; then
+    pass "Antigravity Plugin" "$hooks_file exists"
 
-    if JQ_CMD=$(resolve_cmd jq); then
-        # merge-PR deny rule (WARN)
-        if "$JQ_CMD" -e '.deny // [] | map(select(test("merge|Merge";"i"))) | length > 0' "$settings_file" &>/dev/null 2>&1; then
-            pass "Claude Settings" "Merge-PR deny rule present"
+    if [ -f ".agents/plugins/gembaflow-flow/hooks/safety-guard.sh" ]; then
+        if grep -qE 'gh.*pr.*merge' ".agents/plugins/gembaflow-flow/hooks/safety-guard.sh" && \
+           grep -qE '\.env' ".agents/plugins/gembaflow-flow/hooks/safety-guard.sh"; then
+            pass "Antigravity Plugin" "Merge-PR and .env safety guards active in safety-guard.sh"
         else
-            warn "Claude Settings" "No merge-PR deny rule found" "Add a deny rule to prevent agents from merging PRs"
-        fi
-
-        # .env read deny rule (WARN)
-        if "$JQ_CMD" -e '.deny // [] | map(select(test("\\.env|dotenv";"i"))) | length > 0' "$settings_file" &>/dev/null 2>&1; then
-            pass "Claude Settings" ".env read deny rule present"
-        else
-            warn "Claude Settings" "No .env read deny rule found" "Add a deny rule to prevent agents from reading .env files"
+            warn "Antigravity Plugin" "safety-guard.sh may be missing merge-PR or .env guards" "Verify .agents/plugins/gembaflow-flow/hooks/safety-guard.sh"
         fi
     else
-        skip "Claude Settings" "Deny rule checks" "jq not installed"
+        warn "Antigravity Plugin" "safety-guard.sh not found" "Ensure .agents/plugins/gembaflow-flow/hooks/safety-guard.sh exists"
     fi
 else
-    if [ -f ".claude/settings.template.json" ]; then
-        warn "Claude Settings" "$settings_file not found (template exists)" "cp .claude/settings.template.json $settings_file"
-    else
-        warn "Claude Settings" "$settings_file not found" "Create it with appropriate deny rules for agent safety"
-    fi
+    warn "Antigravity Plugin" "$hooks_file not found" "Ensure .agents/plugins/gembaflow-flow plugin is installed"
 fi
 
 # ═══════════════════════════════════════════════════════════════════
-#  6. CLAUDE.md
+#  6. AGENTS.md
 # ═══════════════════════════════════════════════════════════════════
-section "CLAUDE.md"
+section "AGENTS.md"
 
-if [ -f "CLAUDE.md" ]; then
+if [ -f "AGENTS.md" ]; then
     # Placeholder text check (WARN)
-    if grep -q '\[Your project name\]' CLAUDE.md 2>/dev/null; then
-        warn "CLAUDE.md" "Placeholder text found: [Your project name]" "Fill in project-specific details in CLAUDE.md"
+    if grep -q '\[Your project name\]' AGENTS.md 2>/dev/null; then
+        warn "AGENTS.md" "Placeholder text found: [Your project name]" "Fill in project-specific details in AGENTS.md"
     else
-        pass "CLAUDE.md" "No placeholder text found"
+        pass "AGENTS.md" "No placeholder text found"
     fi
 
     # Build commands populated (WARN)
-    if grep -q '^\(uv run\|npm run\|yarn\|pnpm\|bun\|go \|make\|cargo\)' CLAUDE.md 2>/dev/null || \
-       grep -q 'Dev server\|Lint\|Tests' CLAUDE.md 2>/dev/null; then
-        pass "CLAUDE.md" "Build commands appear populated"
+    if grep -q '^\(uv run\|npm run\|yarn\|pnpm\|bun\|go \|make\|cargo\)' AGENTS.md 2>/dev/null || \
+       grep -q 'Dev server\|Lint\|Tests' AGENTS.md 2>/dev/null; then
+        pass "AGENTS.md" "Build commands appear populated"
     else
-        warn "CLAUDE.md" "Build commands may not be populated" "Fill in the Build & Test Commands section in CLAUDE.md"
+        warn "AGENTS.md" "Build commands may not be populated" "Fill in the Build & Test Commands section in AGENTS.md"
     fi
 else
-    warn "CLAUDE.md" "CLAUDE.md not found" "This file is required for agent context"
+    warn "AGENTS.md" "AGENTS.md not found" "This file is required for agent context"
 fi
 
 # ═══════════════════════════════════════════════════════════════════
@@ -517,7 +500,8 @@ fi
 # ═══════════════════════════════════════════════════════════════════
 section "Bootstrap Status"
 
-STATUS_FILE=".claude/.bootstrap-status"
+STATUS_FILE=".gembaflow-meta/.bootstrap-status"
+[ -f "$STATUS_FILE" ] || STATUS_FILE=".claude/.bootstrap-status"
 if [ -f "$STATUS_FILE" ]; then
     pass "Bootstrap" ".bootstrap-status file exists"
 

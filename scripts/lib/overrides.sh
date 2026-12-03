@@ -50,6 +50,7 @@ load_override_patterns() {
 # Patterns use bash glob semantics (e.g. `scripts/doctor.sh`, `scripts/*.sh`).
 is_override() {
   local path="$1"
+  [ "${#OVERRIDE_PATTERNS[@]}" -eq 0 ] && return 1
   local pattern
   for pattern in "${OVERRIDE_PATTERNS[@]}"; do
     # shellcheck disable=SC2053

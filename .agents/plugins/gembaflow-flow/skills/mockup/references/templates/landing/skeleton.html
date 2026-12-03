@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<!-- mockup:archetype landing -->
+<!-- mockup:primary-color __FILL__ -->
+<!-- mockup:a11y-target __FILL__ -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1440" />
+  <title>Landing Mockup</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --primary: #3E63DD;
+      --bg: #F9F9FB;
+      --surface: #FFFFFF;
+      --text: #1C2024;
+      --text-muted: #60646C;
+      --border: #E0E1E6;
+      --radius: 8px;
+      --font-heading: system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    /* <!-- mockup:style-vars --> */
+    :root {
+      --success: #2F9E68;
+      --warning: #B98900;
+      --error: #CE2C31;
+    }
+    body { background: var(--bg); color: var(--text); font-family: var(--font-body); min-width: 1440px; }
+    h1, h2, h3, h4 { font-family: var(--font-heading); }
+    .shimmer { position: relative; overflow: hidden; background: var(--border); }
+    .shimmer::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent);
+      animation: shimmer 1.6s infinite; }
+    @keyframes shimmer { 100% { transform: translateX(100%); } }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- Header -->
+  <header class="mx-auto flex h-16 max-w-6xl items-center justify-between px-8">
+    <div class="flex items-center gap-2">
+      <div class="h-7 w-7 rounded-[var(--radius)] bg-[var(--primary)]"></div>
+      <span class="font-semibold"><!-- mockup:fill product-name -->Placeholder Product</span>
+    </div>
+    <nav aria-label="Primary" class="flex items-center gap-8 text-sm">
+      <a href="#features" class="text-[var(--text-muted)]">Features</a>
+      <a href="#pricing" class="text-[var(--text-muted)]">Pricing</a>
+      <a href="#" class="text-[var(--text-muted)]">Docs</a>
+      <a href="#" class="rounded-[var(--radius)] border border-[var(--border)] px-4 py-1.5 font-medium">Sign in</a>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- Hero -->
+    <section aria-label="Hero" class="mx-auto max-w-6xl px-8 pb-20 pt-16 text-center">
+      <p class="mx-auto inline-block rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs text-[var(--text-muted)]">Now in early access</p>
+      <h1 class="mx-auto mt-6 max-w-3xl text-5xl font-semibold leading-tight">
+        <!-- mockup:fill hero-headline -->A plausible headline about the core outcome
+      </h1>
+      <p class="mx-auto mt-5 max-w-xl text-lg text-[var(--text-muted)]">
+        <!-- mockup:fill hero-subcopy -->One or two supporting sentences that explain who this is for and why it beats the current way of doing things.
+      </p>
+      <div class="mt-8 flex items-center justify-center gap-3">
+        <button class="rounded-[var(--radius)] bg-[var(--primary)] px-6 py-3 text-sm font-medium text-white">
+          <!-- mockup:fill primary-cta-label -->Get started
+        </button>
+        <button class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-6 py-3 text-sm font-medium">See how it works</button>
+      </div>
+      <!-- Loading state: product screenshot placeholder still rendering -->
+      <div class="mx-auto mt-14 max-w-4xl rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-2 shadow-xl" aria-busy="true" aria-label="Product preview loading">
+        <div class="shimmer h-80 w-full rounded-[var(--radius)]"></div>
+        <p class="py-2 text-center text-xs text-[var(--text-muted)]">Loading product preview...</p>
+      </div>
+    </section>
+
+    <!-- Features grid -->
+    <section id="features" aria-label="Features" class="border-y border-[var(--border)] bg-[var(--surface)]">
+      <div class="mx-auto max-w-6xl px-8 py-20">
+        <h2 class="text-center text-3xl font-semibold">Everything the pitch promises</h2>
+        <p class="mx-auto mt-3 max-w-lg text-center text-[var(--text-muted)]">Three to six short feature statements, each anchored to a concrete user outcome.</p>
+        <div class="mt-12 grid grid-cols-3 gap-8">
+          <!-- mockup:fill features -->
+          <article>
+            <div class="h-10 w-10 rounded-[var(--radius)] bg-[var(--primary)]"></div>
+            <h3 class="mt-4 text-base font-semibold">Feature one</h3>
+            <p class="mt-2 text-sm text-[var(--text-muted)]">A sentence describing the first capability and the outcome it unlocks for the user.</p>
+          </article>
+          <article>
+            <div class="h-10 w-10 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)]"></div>
+            <h3 class="mt-4 text-base font-semibold">Feature two</h3>
+            <p class="mt-2 text-sm text-[var(--text-muted)]">A sentence describing the second capability, written in the same plain register.</p>
+          </article>
+          <article>
+            <div class="h-10 w-10 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)]"></div>
+            <h3 class="mt-4 text-base font-semibold">Feature three</h3>
+            <p class="mt-2 text-sm text-[var(--text-muted)]">A sentence describing the third capability and who benefits most from it.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing -->
+    <section id="pricing" aria-label="Pricing" class="mx-auto max-w-6xl px-8 py-20">
+      <h2 class="text-center text-3xl font-semibold">Simple pricing</h2>
+      <div class="mt-12 grid grid-cols-3 gap-6">
+        <!-- mockup:fill pricing-tiers -->
+        <article class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-7">
+          <h3 class="text-sm font-semibold uppercase tracking-wide text-[var(--text-muted)]">Starter</h3>
+          <p class="mt-3 text-3xl font-semibold">$0 <span class="text-sm font-normal text-[var(--text-muted)]">/ month</span></p>
+          <ul class="mt-5 space-y-2 text-sm text-[var(--text-muted)]">
+            <li>Included thing one</li>
+            <li>Included thing two</li>
+            <li>Included thing three</li>
+          </ul>
+          <button class="mt-6 w-full rounded-[var(--radius)] border border-[var(--border)] px-4 py-2 text-sm font-medium">Choose Starter</button>
+        </article>
+        <article class="rounded-[var(--radius)] border-2 bg-[var(--surface)] p-7 shadow-lg" style="border-color: var(--primary);">
+          <h3 class="text-sm font-semibold uppercase tracking-wide" style="color: var(--primary);">Pro (recommended)</h3>
+          <p class="mt-3 text-3xl font-semibold">$24 <span class="text-sm font-normal text-[var(--text-muted)]">/ month</span></p>
+          <ul class="mt-5 space-y-2 text-sm text-[var(--text-muted)]">
+            <li>Everything in Starter</li>
+            <li>Included thing four</li>
+            <li>Included thing five</li>
+          </ul>
+          <button class="mt-6 w-full rounded-[var(--radius)] bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white">Choose Pro</button>
+        </article>
+        <article class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-7">
+          <h3 class="text-sm font-semibold uppercase tracking-wide text-[var(--text-muted)]">Team</h3>
+          <p class="mt-3 text-3xl font-semibold">Custom</p>
+          <ul class="mt-5 space-y-2 text-sm text-[var(--text-muted)]">
+            <li>Everything in Pro</li>
+            <li>Included thing six</li>
+            <li>Priority support</li>
+          </ul>
+          <button class="mt-6 w-full rounded-[var(--radius)] border border-[var(--border)] px-4 py-2 text-sm font-medium">Talk to us</button>
+        </article>
+      </div>
+    </section>
+
+    <!-- Signup strip with error + empty states -->
+    <section aria-label="Signup" class="border-t border-[var(--border)] bg-[var(--surface)]">
+      <div class="mx-auto max-w-6xl px-8 py-16 text-center">
+        <h2 class="text-2xl font-semibold">Stay in the loop</h2>
+        <form class="mx-auto mt-6 flex max-w-md items-start gap-2">
+          <div class="flex-1 text-left">
+            <label class="sr-only" for="signup-email">Email address</label>
+            <input id="signup-email" type="email" value="not-an-email" aria-invalid="true" aria-describedby="signup-error"
+                   class="w-full rounded-[var(--radius)] border bg-[var(--bg)] px-4 py-2.5 text-sm" style="border-color: var(--error);" />
+            <!-- Error state: inline field validation -->
+            <p id="signup-error" class="mt-1 text-xs" style="color: var(--error);">That does not look like a valid email address.</p>
+          </div>
+          <button type="submit" class="rounded-[var(--radius)] bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white">Notify me</button>
+        </form>
+        <!-- Empty state: social proof not available yet -->
+        <div aria-label="Empty state" class="mx-auto mt-10 max-w-md rounded-[var(--radius)] border border-dashed border-[var(--border)] px-6 py-8">
+          <h3 class="text-sm font-semibold">Testimonials coming soon</h3>
+          <p class="mt-1 text-sm text-[var(--text-muted)]"><!-- mockup:fill empty-state-copy -->Early-access feedback lands here once the first cohort ships.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-[var(--border)]">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-8 py-10 text-sm text-[var(--text-muted)]">
+      <p>&copy; 2026 Placeholder Product. All rights reserved.</p>
+      <nav aria-label="Footer">
+        <ul class="flex gap-6">
+          <!-- mockup:fill footer-links -->
+          <li><a href="#">About</a></li>
+          <li><a href="#">Changelog</a></li>
+          <li><a href="#">Privacy</a></li>
+          <li><a href="#">Terms</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+
+</body>
+</html>

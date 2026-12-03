@@ -6,7 +6,7 @@ set -euo pipefail
 SELF="$(basename "$0")"
 FORBIDDEN='\bgcp\b|google-cloud|\bgcloud\b|cloud-run|\baws\b|\bamazon\b|\bec2\b|\bs3\b|\blambda\b'
 
-SCAN_DIRS=(scripts .claude/commands .github/workflows)
+SCAN_DIRS=(scripts .agents/plugins/gembaflow-flow .github/workflows)
 SCAN_INCLUDE=(--include='*.sh' --include='*.md' --include='*.yml')
 
 violations=0

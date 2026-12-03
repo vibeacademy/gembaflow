@@ -63,8 +63,8 @@ PROHIBITED_FOUND=0
 
 # Check for "and merge" phrase which violates the protocol
 # Exclude cases where it says "human...and merge" or "approval and merge" or is in a "cannot" context
-if [ -f ".claude/agents/pr-reviewer.md" ]; then
-  if grep -n "and merge" .claude/agents/pr-reviewer.md 2>/dev/null | grep -v "human.*and merge\|approval and merge\|review and merge\|cannot.*and merge\|NEVER.*and merge"; then
+if [ -f ".agents/plugins/gembaflow-flow/agents/pr-reviewer.md" ]; then
+  if grep -n "and merge" .agents/plugins/gembaflow-flow/agents/pr-reviewer.md 2>/dev/null | grep -v "human.*and merge\|approval and merge\|review and merge\|cannot.*and merge\|NEVER.*and merge"; then
     echo -e "${RED}ERROR: Found 'and merge' instruction in pr-reviewer.md${NC}"
     ERRORS=$((ERRORS + 1))
     PROHIBITED_FOUND=1
@@ -72,8 +72,8 @@ if [ -f ".claude/agents/pr-reviewer.md" ]; then
 fi
 
 # Check for "move to Done" in pr-reviewer files (without negation)
-if [ -f ".claude/agents/pr-reviewer.md" ]; then
-  if grep -n "move to Done\|Move to Done" .claude/agents/pr-reviewer.md 2>/dev/null | grep -v "NEVER\|NOT\|cannot\|don't\|do not\|human does"; then
+if [ -f ".agents/plugins/gembaflow-flow/agents/pr-reviewer.md" ]; then
+  if grep -n "move to Done\|Move to Done" .agents/plugins/gembaflow-flow/agents/pr-reviewer.md 2>/dev/null | grep -v "NEVER\|NOT\|cannot\|don't\|do not\|human does"; then
     echo -e "${RED}ERROR: Found 'move to Done' instruction in pr-reviewer.md (without negation)${NC}"
     ERRORS=$((ERRORS + 1))
     PROHIBITED_FOUND=1
@@ -81,8 +81,8 @@ if [ -f ".claude/agents/pr-reviewer.md" ]; then
 fi
 
 # Check for "close the issue" in pr-reviewer files (without negation)
-if [ -f ".claude/agents/pr-reviewer.md" ]; then
-  if grep -n "close the issue\|close.*issue" .claude/agents/pr-reviewer.md 2>/dev/null | grep -v "NEVER\|NOT\|cannot\|don't\|do not"; then
+if [ -f ".agents/plugins/gembaflow-flow/agents/pr-reviewer.md" ]; then
+  if grep -n "close the issue\|close.*issue" .agents/plugins/gembaflow-flow/agents/pr-reviewer.md 2>/dev/null | grep -v "NEVER\|NOT\|cannot\|don't\|do not"; then
     echo -e "${RED}ERROR: Found 'close the issue' instruction in pr-reviewer.md (without negation)${NC}"
     ERRORS=$((ERRORS + 1))
     PROHIBITED_FOUND=1
@@ -102,22 +102,22 @@ echo ""
 echo "Checking github-ticket-worker files for prohibited terms..."
 WORKER_PROHIBITED=0
 
-if [ -f ".claude/agents/github-ticket-worker.md" ]; then
+if [ -f ".agents/plugins/gembaflow-flow/agents/github-ticket-worker.md" ]; then
   # Check for "merge" (as an action the agent takes)
   # Exclude: negations, "human will merge", "after merge", "asked to merge", "to merge"
-  if grep -n "\bmerge\b" .claude/agents/github-ticket-worker.md 2>/dev/null | grep -v "NEVER\|NOT\|cannot\|don't\|do not\|after merge\|human.*merge\|for merge\|to merge\|asked to merge\|will merge\|does.*merge\|performs.*merge\|only human"; then
+  if grep -n "\bmerge\b" .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md 2>/dev/null | grep -v "NEVER\|NOT\|cannot\|don't\|do not\|after merge\|human.*merge\|for merge\|to merge\|asked to merge\|will merge\|does.*merge\|performs.*merge\|only human"; then
     verbose_log "Note: 'merge' found but may be in allowed context"
   fi
 
   # Check for "push to main" (without negation)
-  if grep -n "push to main\|Push to main" .claude/agents/github-ticket-worker.md 2>/dev/null | grep -v "NEVER\|NOT\|cannot\|don't\|do not\|asked to.*push to main"; then
+  if grep -n "push to main\|Push to main" .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md 2>/dev/null | grep -v "NEVER\|NOT\|cannot\|don't\|do not\|asked to.*push to main"; then
     echo -e "${RED}ERROR: Found 'push to main' instruction in worker files (without negation)${NC}"
     ERRORS=$((ERRORS + 1))
     WORKER_PROHIBITED=1
   fi
 
   # Check for "move to Done" (without negation)
-  if grep -n "move to Done\|Move to Done\|moves.*Done" .claude/agents/github-ticket-worker.md 2>/dev/null | grep -v "NEVER\|NOT\|cannot\|don't\|do not\|asked to.*move to Done\|human.*move\|human does"; then
+  if grep -n "move to Done\|Move to Done\|moves.*Done" .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md 2>/dev/null | grep -v "NEVER\|NOT\|cannot\|don't\|do not\|asked to.*move to Done\|human.*move\|human does"; then
     echo -e "${RED}ERROR: Found 'move to Done' instruction in worker files (without negation)${NC}"
     ERRORS=$((ERRORS + 1))
     WORKER_PROHIBITED=1
@@ -138,10 +138,10 @@ echo "Checking for NON-NEGOTIABLE PROTOCOL blocks in workflow agents..."
 MISSING_PROTOCOL=0
 
 # Only check agents that are part of the critical workflow
-CRITICAL_AGENTS=("pr-reviewer" "github-ticket-worker")
+CRITICAL_AGENTS=("pr-reviewer" "github-ticket-worker" "bead-worker" "epic-reviewer")
 
 for agent in "${CRITICAL_AGENTS[@]}"; do
-  file=".claude/agents/${agent}.md"
+  file=".agents/plugins/gembaflow-flow/agents/${agent}.md"
   if [ -f "$file" ]; then
     if ! grep -q "NON-NEGOTIABLE PROTOCOL" "$file"; then
       echo -e "${RED}ERROR: Missing NON-NEGOTIABLE PROTOCOL in $file${NC}"
@@ -168,7 +168,7 @@ echo ""
 echo "Checking for 'NEVER merge' statements..."
 MISSING_NEVER_MERGE=0
 
-for file in .claude/agents/pr-reviewer.md .claude/agents/github-ticket-worker.md; do
+for file in .agents/plugins/gembaflow-flow/agents/pr-reviewer.md .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md .agents/plugins/gembaflow-flow/agents/bead-worker.md .agents/plugins/gembaflow-flow/agents/epic-reviewer.md; do
   if [ -f "$file" ]; then
     if ! grep -qi "NEVER merge\|NEVER.*merge" "$file"; then
       echo -e "${RED}ERROR: Missing 'NEVER merge' statement in $file${NC}"
@@ -193,7 +193,7 @@ echo ""
 echo "Checking for 'human' in context of final approval..."
 MISSING_HUMAN_CONTEXT=0
 
-for file in .claude/agents/pr-reviewer.md .claude/agents/github-ticket-worker.md; do
+for file in .agents/plugins/gembaflow-flow/agents/pr-reviewer.md .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md .agents/plugins/gembaflow-flow/agents/bead-worker.md .agents/plugins/gembaflow-flow/agents/epic-reviewer.md; do
   if [ -f "$file" ]; then
     # Check if file mentions merge/approval but doesn't mention human
     if grep -q "merge\|approval\|Merge\|Approval" "$file" && ! grep -qi "human" "$file"; then
@@ -217,7 +217,7 @@ echo ""
 echo "Checking for bot account identity instructions..."
 MISSING_IDENTITY=0
 
-for file in .claude/agents/pr-reviewer.md .claude/agents/github-ticket-worker.md; do
+for file in .agents/plugins/gembaflow-flow/agents/pr-reviewer.md .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md; do
   if [ -f "$file" ]; then
     if ! grep -qi "gh auth switch\|GitHub Account Identity\|bot.*account" "$file"; then
       echo -e "${YELLOW}WARNING: $file may be missing bot account identity instructions${NC}"
@@ -242,7 +242,7 @@ echo ""
 echo "Checking for three-stage workflow consistency..."
 WORKFLOW_INCONSISTENT=0
 
-for file in .claude/agents/pr-reviewer.md .claude/agents/github-ticket-worker.md; do
+for file in .agents/plugins/gembaflow-flow/agents/pr-reviewer.md .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md; do
   if [ -f "$file" ]; then
     if grep -q "THREE-STAGE WORKFLOW\|three.*stage" "$file"; then
       # Check if all three roles are mentioned

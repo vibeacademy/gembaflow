@@ -4,11 +4,11 @@
 #
 # Reads `.gembaflow-config.json` from the current working directory, then runs
 # in-place sed substitution for the three canonical placeholders in every Markdown
-# file under `.claude/commands/`. Idempotent: re-running after substitution
+# file under `.agents/plugins/gembaflow-flow/`. Idempotent: re-running after substitution
 # completes is a no-op.
 #
-# Placeholders (substituted in this file, by `bootstrap-workflow.md` after a
-# fresh bootstrap, or by hand after editing `.gembaflow-config.json`):
+# Placeholders (substituted in this file, by `bootstrap-workflow`, or by hand
+# after editing `.gembaflow-config.json`):
 #   {{org}}            — GitHub org login that hosts the framework + this fork
 #   {{bot.worker}}     — GitHub login of the worker bot (opens PRs, makes commits)
 #   {{bot.reviewer}}   — GitHub login of the reviewer bot (posts /review-pr verdicts)
@@ -25,7 +25,7 @@
 set -euo pipefail
 
 CONFIG_FILE=".gembaflow-config.json"
-TARGET_DIR=".claude/commands"
+TARGET_DIR=".agents/plugins/gembaflow-flow"
 CHECK_ONLY=false
 
 show_help() {
@@ -33,7 +33,7 @@ show_help() {
 substitute-config-placeholders.sh — Substitute bootstrap-time templated values.
 
 Reads .gembaflow-config.json and substitutes {{org}}, {{bot.worker}},
-{{bot.reviewer}} placeholders in .claude/commands/*.md files.
+{{bot.reviewer}} placeholders in .agents/plugins/gembaflow-flow/**/*.md files.
 
 Usage:
   bash scripts/substitute-config-placeholders.sh           # substitute in place

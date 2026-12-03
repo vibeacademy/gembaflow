@@ -1,7 +1,7 @@
 name: Agent Merge Gate
 
 # Conditional unlock that lets the `/drain` skill merge PRs to main
-# autonomously overnight. CLAUDE.md Critical Rule #4 ("Only humans
+# autonomously overnight. AGENTS.md Critical Rule #4 ("Only humans
 # merge PRs") is deliberately overridden here for a narrow trigger
 # context. See:
 #   - docs/agent-merge-gate.md      — operational guide + revert procedure

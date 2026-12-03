@@ -110,7 +110,7 @@ listed in the startup output. Run `/mcp` inside Claude Code to confirm
 servers are connected.
 
 > **Bot accounts**: If you are using separate worker and reviewer bot
-> accounts, each needs `gh auth login`. See `.claude/README.md` for
+> accounts, each needs `gh auth login`. See `AGENTS.md` for
 > full bot account setup.
 
 ---
@@ -170,7 +170,7 @@ specific project.
 /bootstrap-agents
 ```
 
-**You should see:** Updated files inside the `.claude/` folder. The
+**You should see:** Updated files inside `.agents/plugins/gembaflow-flow/agents/`. The
 agents now know about your tech stack and project details.
 
 ### Phase 4: Set Up Your Project Board
@@ -306,7 +306,7 @@ For a full explanation of how agents work together, see
 [AGENT-WORKFLOW-SUMMARY.md](AGENT-WORKFLOW-SUMMARY.md).
 
 For details about each AI agent's role and rules, see the agent files in
-`.claude/agents/`.
+`.agents/plugins/gembaflow-flow/agents/`.
 
 ---
 
@@ -349,7 +349,7 @@ This usually means Phase 3 (agent configuration) did not complete. Run:
 
 - Make sure the ticket is in the "In Review" column on your project board.
 - Check that the pull request is linked to a GitHub issue.
-- Verify the project board URL is set in `CLAUDE.md`.
+- Verify the repo and bot accounts are configured in `.gembaflow-config.json`.
 
 ---
 

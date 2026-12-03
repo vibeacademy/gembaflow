@@ -46,10 +46,9 @@ jobs:
           # The two carve-outs (documented in CI-CD-GUIDE.md):
           #  - `lint` (markdown lint) runs UNGATED in ci.yml. Docs-only
           #    PRs benefit from it; the action is ~5s.
-          #  - `.claude/agents/**`, `.claude/commands/**`, `.claude/skills/**`,
-          #    `.claude/hooks/**` are validated config (not docs) — five
-          #    ci.yml scripts walk those paths. They MUST trigger CI or
-          #    a malformed agent / command / skill / hook merges green.
+          #  - `.agents/plugins/gembaflow-flow/**` is validated plugin config
+          #    (not docs) — five ci.yml scripts walk those paths. They MUST
+          #    trigger CI or a malformed agent / skill / hook merges green.
           filters: |
             should-run-ci:
               # ── Application source ────────────────────────────────────
@@ -92,12 +91,10 @@ jobs:
               # ── Validated agent + skill config (NOT docs) ────────────
               # ci.yml's `lint-agent-policies` and `test` jobs invoke the
               # validators against these paths. A change here MUST
-              # trigger CI or a malformed agent / command / skill / hook
+              # trigger CI or a malformed agent / skill / hook
               # merges with a green check.
-              - '.claude/agents/**'
-              - '.claude/commands/**'
-              - '.claude/skills/**'
-              - '.claude/hooks/**'
+              - 'AGENTS.md'
+              - '.agents/plugins/gembaflow-flow/**'
 
               # ── Framework meta + template content ─────────────────────
               # Starters and template state files affect downstream forks

@@ -414,7 +414,7 @@ fi
 ###############################################################################
 # Scenario 4: hybrid agent file merge (#363)
 #
-# A `.claude/agents/<file>.md` with FRAMEWORK markers + user content outside
+# A `.agents/plugins/gembaflow-flow/agents/<file>.md` with FRAMEWORK markers + user content outside
 # markers must:
 #   - get its framework section refreshed from upstream
 #   - retain the user content outside the markers byte-for-byte
@@ -422,21 +422,21 @@ fi
 # A legacy file (no markers) must be preserved entirely and the run must warn.
 ###############################################################################
 echo ""
-echo "Scenario 4: hybrid .claude/agents/*.md preserves user content outside FRAMEWORK markers"
+echo "Scenario 4: hybrid .agents/plugins/gembaflow-flow/agents/*.md preserves user content outside FRAMEWORK markers"
 
 HYBRID_DIR="$WORK_DIR/hybrid"
-mkdir -p "$HYBRID_DIR/scripts/lib" "$HYBRID_DIR/.claude/agents"
+mkdir -p "$HYBRID_DIR/scripts/lib" "$HYBRID_DIR/.agents/plugins/gembaflow-flow/agents"
 
 cat > "$HYBRID_DIR/.gembaflow-version" <<'JSON'
 {
   "version": "0.0.1",
-  "syncDirectories": [".claude/agents"]
+  "syncDirectories": [".agents/plugins/gembaflow-flow/agents"]
 }
 JSON
 : > "$HYBRID_DIR/.gembaflow-overrides"
 
 # Local hybrid agent file: framework section (will be replaced) + user content (must survive).
-cat > "$HYBRID_DIR/.claude/agents/pr-reviewer.md" <<'MD'
+cat > "$HYBRID_DIR/.agents/plugins/gembaflow-flow/agents/pr-reviewer.md" <<'MD'
 ---
 name: pr-reviewer
 description: Local description (unchanged)
@@ -451,14 +451,14 @@ You are a Staff Engineer (OLD framework text).
 ## Project Context
 
 **Product**: example-site — local user-owned content.
-**Bot accounts**: va-worker, va-reviewer.
+**Bot accounts**: worker-bot, reviewer-bot.
 **Tech stack**: Next.js 15.
 
 This entire block must survive the sync.
 MD
 
 # Local legacy agent file: no markers at all.
-cat > "$HYBRID_DIR/.claude/agents/system-architect.md" <<'MD'
+cat > "$HYBRID_DIR/.agents/plugins/gembaflow-flow/agents/system-architect.md" <<'MD'
 ---
 name: system-architect
 description: Legacy agent without markers
@@ -477,9 +477,9 @@ chmod +x "$HYBRID_DIR/scripts/template-sync.sh"
 
 # Upstream release: refreshed framework section + a brand-new agent file.
 HYBRID_UP="$WORK_DIR/hybrid-upstream/release"
-mkdir -p "$HYBRID_UP/.claude/agents"
+mkdir -p "$HYBRID_UP/.agents/plugins/gembaflow-flow/agents"
 
-cat > "$HYBRID_UP/.claude/agents/pr-reviewer.md" <<'MD'
+cat > "$HYBRID_UP/.agents/plugins/gembaflow-flow/agents/pr-reviewer.md" <<'MD'
 ---
 name: pr-reviewer
 description: Upstream description (will be installed)
@@ -495,7 +495,7 @@ Additional restrictions:
 <!-- FRAMEWORK:END -->
 MD
 
-cat > "$HYBRID_UP/.claude/agents/system-architect.md" <<'MD'
+cat > "$HYBRID_UP/.agents/plugins/gembaflow-flow/agents/system-architect.md" <<'MD'
 ---
 name: system-architect
 description: Upstream description
@@ -570,30 +570,30 @@ TEST_HYBRID_PR_BODY="$WORK_DIR/hybrid-pr-body.txt" \
 PATH="$WORK_DIR/hybrid-bin:$PATH" \
   bash scripts/template-sync.sh > "$WORK_DIR/hybrid.log" 2>&1 || HYBRID_RC=$?
 
-if grep -q "UPDATED (hybrid framework section): .claude/agents/pr-reviewer.md" "$WORK_DIR/hybrid.log"; then
+if grep -q "UPDATED (hybrid framework section): .agents/plugins/gembaflow-flow/agents/pr-reviewer.md" "$WORK_DIR/hybrid.log"; then
   pass "[hybrid] pr-reviewer.md framework section reported as updated"
 else
   fail "[hybrid] expected UPDATED (hybrid framework section) log line for pr-reviewer.md"
 fi
 
 # Marker-aware merge: framework section replaced.
-if grep -q "NEW framework text v1.0.5" .claude/agents/pr-reviewer.md; then
+if grep -q "NEW framework text v1.0.5" .agents/plugins/gembaflow-flow/agents/pr-reviewer.md; then
   pass "[hybrid] upstream framework body installed in pr-reviewer.md"
 else
   fail "[hybrid] expected upstream framework body in pr-reviewer.md"
 fi
 
 # User content outside markers preserved.
-if grep -q "example-site — local user-owned content" .claude/agents/pr-reviewer.md \
-   && grep -q "va-worker, va-reviewer" .claude/agents/pr-reviewer.md \
-   && grep -q "This entire block must survive the sync." .claude/agents/pr-reviewer.md; then
+if grep -q "example-site — local user-owned content" .agents/plugins/gembaflow-flow/agents/pr-reviewer.md \
+   && grep -q "worker-bot, reviewer-bot" .agents/plugins/gembaflow-flow/agents/pr-reviewer.md \
+   && grep -q "This entire block must survive the sync." .agents/plugins/gembaflow-flow/agents/pr-reviewer.md; then
   pass "[hybrid] user content outside markers preserved in pr-reviewer.md"
 else
   fail "[hybrid] user content outside markers was destroyed in pr-reviewer.md"
 fi
 
 # Old framework body must be gone.
-if ! grep -q "OLD framework text" .claude/agents/pr-reviewer.md; then
+if ! grep -q "OLD framework text" .agents/plugins/gembaflow-flow/agents/pr-reviewer.md; then
   pass "[hybrid] old framework body removed from pr-reviewer.md"
 else
   fail "[hybrid] old framework body still present after sync"
@@ -602,7 +602,7 @@ fi
 # Frontmatter description must come from upstream, since it's outside the
 # markers conceptually — wait: actually frontmatter is OUTSIDE markers, so the
 # user's local frontmatter MUST be preserved. Verify.
-if grep -q "description: Local description (unchanged)" .claude/agents/pr-reviewer.md; then
+if grep -q "description: Local description (unchanged)" .agents/plugins/gembaflow-flow/agents/pr-reviewer.md; then
   pass "[hybrid] local YAML frontmatter preserved (lives outside markers)"
 else
   fail "[hybrid] local YAML frontmatter was overwritten"
@@ -615,15 +615,15 @@ else
   fail "[hybrid] expected legacy-file warning in log"
 fi
 
-if grep -q "legacy text, no FRAMEWORK markers" .claude/agents/system-architect.md \
-   && grep -q "This file pre-dates the marker convention" .claude/agents/system-architect.md; then
+if grep -q "legacy text, no FRAMEWORK markers" .agents/plugins/gembaflow-flow/agents/system-architect.md \
+   && grep -q "This file pre-dates the marker convention" .agents/plugins/gembaflow-flow/agents/system-architect.md; then
   pass "[hybrid] legacy agent file content preserved untouched"
 else
   fail "[hybrid] legacy agent file was modified"
 fi
 
 # Sanity: legacy file should NOT have been forcibly given the upstream body.
-if ! grep -q "new framework body with markers" .claude/agents/system-architect.md; then
+if ! grep -q "new framework body with markers" .agents/plugins/gembaflow-flow/agents/system-architect.md; then
   pass "[hybrid] legacy agent file was NOT auto-overwritten with upstream body"
 else
   fail "[hybrid] legacy agent file was overwritten despite missing markers"

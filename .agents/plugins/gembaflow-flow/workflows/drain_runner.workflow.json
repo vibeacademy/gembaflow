@@ -1,0 +1,33 @@
+{
+  "name": "drain_runner",
+  "description": "Deterministic sequential orchestrator for /drain: enforces safety:hot refusal, reversible cooldown windows, consecutive-failure and Merged-NotDeployed hard stops, deadline/cap limits, and atomic state checkpoints.",
+  "argsSchema": {
+    "type": "object",
+    "required": ["drain_id", "drain_bead", "snapshot"],
+    "properties": {
+      "drain_id": { "type": "string" },
+      "drain_bead": { "type": "string" },
+      "baseline_errors_per_min": { "type": "number" },
+      "include_reversible": { "type": "boolean" },
+      "reversibles_window_min": { "type": "integer", "minimum": 1 },
+      "max_tickets": { "type": ["integer", "null"] },
+      "until_iso": { "type": ["string", "null"] },
+      "public_base_url": { "type": "string" },
+      "state_file": { "type": "string" },
+      "snapshot": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["id", "title", "safety_class"],
+          "properties": {
+            "id": { "type": "string" },
+            "title": { "type": "string" },
+            "safety_class": { "type": "string" },
+            "effort": { "type": ["string", "null"] },
+            "priority": { "type": "integer" }
+          }
+        }
+      }
+    }
+  }
+}

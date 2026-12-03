@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<!-- mockup:archetype dashboard -->
+<!-- mockup:primary-color __FILL__ -->
+<!-- mockup:a11y-target __FILL__ -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1440" />
+  <title>Dashboard Mockup</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --primary: #3E63DD;
+      --bg: #F9F9FB;
+      --surface: #FFFFFF;
+      --text: #1C2024;
+      --text-muted: #60646C;
+      --border: #E0E1E6;
+      --radius: 8px;
+      --font-heading: system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    /* <!-- mockup:style-vars --> */
+    :root {
+      --success: #2F9E68;
+      --warning: #B98900;
+      --error: #CE2C31;
+    }
+    body { background: var(--bg); color: var(--text); font-family: var(--font-body); min-width: 1440px; }
+    h1, h2, h3, h4 { font-family: var(--font-heading); }
+    .shimmer { position: relative; overflow: hidden; background: var(--border); }
+    .shimmer::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent);
+      animation: shimmer 1.6s infinite; }
+    @keyframes shimmer { 100% { transform: translateX(100%); } }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="flex min-h-screen">
+
+    <!-- Sidebar navigation -->
+    <aside class="w-64 shrink-0 border-r border-[var(--border)] bg-[var(--surface)] flex flex-col">
+      <div class="h-16 flex items-center gap-2 px-5 border-b border-[var(--border)]">
+        <div class="h-7 w-7 rounded-[var(--radius)] bg-[var(--primary)]"></div>
+        <span class="font-semibold text-sm"><!-- mockup:fill product-name -->Placeholder Product</span>
+      </div>
+      <nav aria-label="Primary" class="flex-1 px-3 py-4">
+        <ul class="space-y-1 text-sm">
+          <!-- mockup:fill nav-items -->
+          <li><a href="#" class="flex items-center gap-3 rounded-[var(--radius)] px-3 py-2 bg-[var(--primary)] text-white font-medium"><span class="h-4 w-4 rounded-sm bg-white/40"></span>Overview</a></li>
+          <li><a href="#" class="flex items-center gap-3 rounded-[var(--radius)] px-3 py-2 text-[var(--text-muted)] hover:bg-[var(--bg)]"><span class="h-4 w-4 rounded-sm bg-[var(--border)]"></span>Records</a></li>
+          <li><a href="#" class="flex items-center gap-3 rounded-[var(--radius)] px-3 py-2 text-[var(--text-muted)] hover:bg-[var(--bg)]"><span class="h-4 w-4 rounded-sm bg-[var(--border)]"></span>Reports</a></li>
+          <li><a href="#" class="flex items-center gap-3 rounded-[var(--radius)] px-3 py-2 text-[var(--text-muted)] hover:bg-[var(--bg)]"><span class="h-4 w-4 rounded-sm bg-[var(--border)]"></span>Settings</a></li>
+        </ul>
+      </nav>
+      <footer class="px-5 py-4 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">Signed in as Placeholder User</footer>
+    </aside>
+
+    <div class="flex-1 flex flex-col">
+
+      <!-- Top navigation -->
+      <header class="h-16 flex items-center justify-between gap-6 px-8 border-b border-[var(--border)] bg-[var(--surface)]">
+        <h1 class="text-lg font-semibold">Overview</h1>
+        <div class="flex items-center gap-4">
+          <label class="sr-only" for="global-search">Search</label>
+          <input id="global-search" type="search" placeholder="Search records..."
+                 class="w-72 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-sm text-[var(--text)] placeholder-[var(--text-muted)]" />
+          <button class="rounded-[var(--radius)] bg-[var(--primary)] px-4 py-1.5 text-sm font-medium text-white">
+            <!-- mockup:fill primary-cta-label -->New item
+          </button>
+          <div class="h-8 w-8 rounded-full bg-[var(--border)]" aria-label="Account menu"></div>
+        </div>
+      </header>
+
+      <main class="flex-1 px-8 py-6 space-y-8">
+
+        <!-- Error state: page-level banner -->
+        <section aria-label="Error notice"
+                 class="rounded-[var(--radius)] border px-4 py-3 text-sm flex items-center gap-3"
+                 style="border-color: var(--error); color: var(--error); background: color-mix(in srgb, var(--error) 8%, transparent);">
+          <span class="font-semibold">Sync failed.</span>
+          <span>The last data refresh did not complete. Retry or check the connection settings.</span>
+          <button class="ml-auto underline font-medium">Retry</button>
+        </section>
+
+        <!-- Stats row -->
+        <section aria-label="Key metrics">
+          <h2 class="sr-only">Key metrics</h2>
+          <div class="grid grid-cols-4 gap-4">
+            <!-- mockup:fill stats-row -->
+            <article class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
+              <p class="text-xs text-[var(--text-muted)] uppercase tracking-wide">Metric one</p>
+              <p class="mt-2 text-2xl font-semibold">1,284</p>
+              <p class="mt-1 text-xs" style="color: var(--success);">+12% vs last period</p>
+            </article>
+            <article class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
+              <p class="text-xs text-[var(--text-muted)] uppercase tracking-wide">Metric two</p>
+              <p class="mt-2 text-2xl font-semibold">96.2%</p>
+              <p class="mt-1 text-xs text-[var(--text-muted)]">No change</p>
+            </article>
+            <article class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
+              <p class="text-xs text-[var(--text-muted)] uppercase tracking-wide">Metric three</p>
+              <p class="mt-2 text-2xl font-semibold">37</p>
+              <p class="mt-1 text-xs" style="color: var(--warning);">-4% vs last period</p>
+            </article>
+            <!-- Loading state: metric card still fetching -->
+            <article class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5" aria-busy="true">
+              <div class="shimmer h-3 w-20 rounded"></div>
+              <div class="shimmer mt-3 h-7 w-24 rounded"></div>
+              <div class="shimmer mt-2 h-3 w-28 rounded"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Primary data table -->
+        <section aria-label="Primary records table" class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)]">
+          <header class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
+            <h2 class="text-sm font-semibold">Recent records</h2>
+            <button class="text-sm font-medium" style="color: var(--primary);">View all</button>
+          </header>
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-xs uppercase tracking-wide text-[var(--text-muted)] border-b border-[var(--border)]">
+                <!-- mockup:fill table-columns -->
+                <th class="px-5 py-3 font-medium">Name</th>
+                <th class="px-5 py-3 font-medium">Status</th>
+                <th class="px-5 py-3 font-medium">Owner</th>
+                <th class="px-5 py-3 font-medium">Updated</th>
+                <th class="px-5 py-3 font-medium text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- mockup:fill table-rows -->
+              <tr class="border-b border-[var(--border)]">
+                <td class="px-5 py-3 font-medium">Sample record alpha</td>
+                <td class="px-5 py-3"><span class="rounded-full px-2 py-0.5 text-xs text-white" style="background: var(--success);">Active</span></td>
+                <td class="px-5 py-3 text-[var(--text-muted)]">J. Placeholder</td>
+                <td class="px-5 py-3 text-[var(--text-muted)]">2 hours ago</td>
+                <td class="px-5 py-3 text-right">1,200</td>
+              </tr>
+              <tr class="border-b border-[var(--border)]">
+                <td class="px-5 py-3 font-medium">Sample record beta</td>
+                <td class="px-5 py-3"><span class="rounded-full px-2 py-0.5 text-xs text-white" style="background: var(--warning);">Pending</span></td>
+                <td class="px-5 py-3 text-[var(--text-muted)]">M. Example</td>
+                <td class="px-5 py-3 text-[var(--text-muted)]">Yesterday</td>
+                <td class="px-5 py-3 text-right">640</td>
+              </tr>
+              <tr>
+                <td class="px-5 py-3 font-medium">Sample record gamma</td>
+                <td class="px-5 py-3"><span class="rounded-full px-2 py-0.5 text-xs text-white" style="background: var(--text-muted);">Archived</span></td>
+                <td class="px-5 py-3 text-[var(--text-muted)]">A. Sample</td>
+                <td class="px-5 py-3 text-[var(--text-muted)]">Last week</td>
+                <td class="px-5 py-3 text-right">85</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- Empty state -->
+        <section aria-label="Empty state" class="rounded-[var(--radius)] border border-dashed border-[var(--border)] bg-[var(--surface)] px-8 py-12 text-center">
+          <div class="mx-auto h-10 w-10 rounded-full bg-[var(--border)]"></div>
+          <h2 class="mt-4 text-sm font-semibold">Nothing here yet</h2>
+          <p class="mt-1 text-sm text-[var(--text-muted)]"><!-- mockup:fill empty-state-copy -->Once data starts flowing in, this panel fills with recent activity.</p>
+          <button class="mt-4 rounded-[var(--radius)] bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white">Get started</button>
+        </section>
+
+        <!-- Modal placeholder (rendered inline so the skeleton stays scannable; production mockups may overlay it) -->
+        <section aria-label="Modal preview" class="max-w-lg">
+          <p class="mb-2 text-xs uppercase tracking-wide text-[var(--text-muted)]">Modal placeholder</p>
+          <div role="dialog" aria-modal="true" aria-labelledby="modal-title"
+               class="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] shadow-xl">
+            <header class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
+              <h2 id="modal-title" class="text-sm font-semibold"><!-- mockup:fill modal-title -->Create a new item</h2>
+              <button aria-label="Close" class="text-[var(--text-muted)]">&#10005;</button>
+            </header>
+            <div class="px-5 py-4 space-y-3 text-sm">
+              <label class="block">
+                <span class="text-[var(--text-muted)]">Name</span>
+                <input type="text" placeholder="Placeholder name" class="mt-1 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2" />
+              </label>
+              <label class="block">
+                <span class="text-[var(--text-muted)]">Description</span>
+                <textarea rows="2" placeholder="Short description..." class="mt-1 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2"></textarea>
+              </label>
+            </div>
+            <footer class="flex justify-end gap-2 px-5 py-4 border-t border-[var(--border)]">
+              <button class="rounded-[var(--radius)] border border-[var(--border)] px-4 py-2 text-sm">Cancel</button>
+              <button class="rounded-[var(--radius)] bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white">Save</button>
+            </footer>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+</body>
+</html>
