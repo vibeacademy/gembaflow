@@ -128,14 +128,14 @@ PREOF
       ;;
       
     modified-agents)
-      if [ -f ".claude/agents/github-ticket-worker.md" ]; then
+      if [ -f ".agents/plugins/gembaflow-flow/agents/github-ticket-worker.md" ]; then
         {
           echo ""
           echo "## Custom Team Guidelines"
           echo "- Use TypeScript strict mode"
           echo "- Prefer functional components"
-        } >> .claude/agents/github-ticket-worker.md
-        git add .claude/agents/github-ticket-worker.md >/dev/null 2>&1
+        } >> .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md
+        git add .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md >/dev/null 2>&1
         git commit -q -m "Add custom agent guidelines" >/dev/null 2>&1 || true
       fi
       ;;
@@ -143,8 +143,8 @@ PREOF
     has-overrides)
       cat > .gembaflow-overrides << 'OVEOF'
 # Protected files
-.claude/agents/github-ticket-worker.md
-.claude/commands/work-ticket.md
+.agents/plugins/gembaflow-flow/agents/github-ticket-worker.md
+.agents/plugins/gembaflow-flow/skills/work-ticket/SKILL.md
 OVEOF
       git add .gembaflow-overrides >/dev/null 2>&1
       git commit -q -m "Configure overrides" >/dev/null 2>&1 || true
@@ -335,7 +335,7 @@ run_test_case() {
         fi
         ;;
       overrides-preserved)
-        if ! check_overrides_preserved "$test_dir" ".claude/agents/github-ticket-worker.md"; then
+        if ! check_overrides_preserved "$test_dir" ".agents/plugins/gembaflow-flow/agents/github-ticket-worker.md"; then
           log_fail "$test_name: Overrides not preserved"
           test_passed=false
         fi
@@ -495,7 +495,7 @@ run_test_case_compound() {
         fi
         ;;
       overrides-preserved)
-        if ! check_overrides_preserved "$test_dir" ".claude/agents/github-ticket-worker.md"; then
+        if ! check_overrides_preserved "$test_dir" ".agents/plugins/gembaflow-flow/agents/github-ticket-worker.md"; then
           log_fail "$test_name: Overrides not preserved"
           test_passed=false
         fi

@@ -9,7 +9,7 @@
 # Metadata directory is always local — never stomped by upstream upgrades.
 .gembaflow-meta/
 
-# work-ticket.md contains substituted bootstrap-time templated values
+# work-ticket/SKILL.md contains substituted bootstrap-time templated values
 # ({{bot.worker}}, {{bot.reviewer}}, etc. — see docs/PLATFORM-GUIDE.md
 # "Bootstrap-time templated values"). Upstream sync overwriting it would
 # re-introduce the placeholders, breaking the spec until
@@ -17,13 +17,18 @@
 # file should keep this line; forks that don't can remove it (sync will
 # then refresh placeholders, which the operator handles via a re-run of
 # the substitution script).
-.claude/commands/work-ticket.md
+.agents/plugins/gembaflow-flow/skills/work-ticket/SKILL.md
 
-# drain.md is the same shape as work-ticket.md — placeholders for
+# drain/SKILL.md is the same shape as work-ticket/SKILL.md — placeholders for
 # {{org}}, {{board.id}}, {{bot.worker}} are substituted at bootstrap
 # (see docs/PLATFORM-GUIDE.md). Same override rationale: protect a fork's
 # substituted values from being reverted to placeholders on next sync.
-.claude/commands/drain.md
+.agents/plugins/gembaflow-flow/skills/drain/SKILL.md
+
+# Team-local Antigravity rules and project-memory references should also
+# stay fork-local once customized.
+.agents/plugins/gembaflow-flow/rules/AGENTS.md
+.agents/plugins/gembaflow-flow/skills/project-memory/references/
 
 # Note: .github/workflows/drain-merge-bridge.yml is NOT in syncDirectories
 # (.github/ doesn't sync), so it never needs an override entry. The bridge

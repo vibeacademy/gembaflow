@@ -10,7 +10,7 @@
 #   WORKER_BOT - Your worker bot account name (default: {org}-worker)
 #   REVIEWER_BOT - Your reviewer bot account name (default: {org}-reviewer)
 #
-# See .claude/README.md for bot account setup instructions.
+# See AGENTS.md and .agents/plugins/gembaflow-flow/rules/AGENTS.md for bot account setup instructions.
 
 # Don't use set -e as we handle errors manually in tests
 

@@ -120,7 +120,7 @@ jobs:
             ### Action Required
 
             1. Review the restricted actions listed above
-            2. Verify agent policies in \`.claude/agents/\` and \`.claude/commands/\`
+            2. Verify agent policies in \`.agents/plugins/gembaflow-flow/agents/\` and \`.agents/plugins/gembaflow-flow/skills/\`
             3. Check GitHub branch protection rules
             4. Verify agent PAT permissions
             5. Review recent PR merges and deployments

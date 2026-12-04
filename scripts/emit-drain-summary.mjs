@@ -2,7 +2,7 @@
 // scripts/emit-drain-summary.mjs
 //
 // Renders the wake-up summary for a /drain run (#131, closes; implements
-// the "Wake-up summary (end of run)" section of .claude/commands/drain.md).
+// the "Wake-up summary (end of run)" section of .agents/plugins/gembaflow-flow/skills/drain/SKILL.md).
 // Extended by #189 to add the `mergedNotDeployed` outcome distinct from
 // rolledBack (Render deploy never landed → no rollback target).
 //
@@ -53,9 +53,8 @@
 //
 // Architecture note: the ticket body (#131) mentions extending
 // .github/workflows/goal-drain.yml — that workflow was superseded by
-// ADR-006 (PR #162) which pivoted /drain to a Claude Code skill at
-// .claude/commands/drain.md. This script is wired into the skill's
-// "Wake-up summary" step instead.
+// .agents/plugins/gembaflow-flow/skills/drain/SKILL.md (and workflows/drain_runner.py).
+// This script is wired into the skill's "Wake-up summary" step instead.
 //
 // Usage:
 //   node scripts/emit-drain-summary.mjs <state.json>   # prints Markdown to stdout

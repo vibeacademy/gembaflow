@@ -8,7 +8,7 @@
 #      own git hooks would be installed but NEVER fire. We init with
 #      --skip-hooks and rely on `export.auto` (not a hook) to keep the
 #      .beads/issues.jsonl mirror fresh.
-#   2. Framework-conflicting agent boilerplate — bd's AGENTS.md / CLAUDE.md
+#   2. Framework-conflicting agent boilerplate — bd's AGENTS.md
 #      block tells agents to `bd close` on completion and to prefer
 #      `bd remember` over the framework memory architecture. We init with
 #      --skip-agents and verify none of that boilerplate lands (removing it
@@ -27,8 +27,8 @@
 #                 item 8).
 #
 # Idempotent: exits cleanly (after re-asserting config) if .beads/ already
-# holds an initialized tracker. The SessionStart `bd prime --hook-json` hook
-# ships in .claude/settings.template.json — this script only verifies it.
+# holds an initialized tracker. The SessionStart `bd prime` hook
+# ships in .agents/plugins/gembaflow-flow/hooks.json — this script verifies it.
 #
 # Sync note: `bd dolt push` / `bd dolt pull` are writes against the git
 # remote and stay behind an `ask` permission in settings — this script never
@@ -117,12 +117,6 @@ if [ -f AGENTS.md ] && grep -q 'bd (beads)\|\*\*bd\*\* (beads)' AGENTS.md 2>/dev
     fi
 fi
 
-if [ -f CLAUDE.md ] && grep -q '<!-- BEGIN BEADS INTEGRATION' CLAUDE.md 2>/dev/null; then
-    sed -i.bak '/<!-- BEGIN BEADS INTEGRATION/,/<!-- END BEADS INTEGRATION -->/d' CLAUDE.md
-    rm -f CLAUDE.md.bak
-    echo "Stripped bd's managed CLAUDE.md block (conflicts with the framework memory architecture)."
-fi
-
 # bd init appends a root .gitignore block only when its patterns are absent;
 # the framework .gitignore ships them (see the beads block inside the
 # FRAMEWORK markers), so no append — and no dedupe — is expected here.
@@ -144,7 +138,7 @@ if [ "$(git log -1 --pretty=%s 2>/dev/null)" = "bd init: initialize beads issue 
             echo "WARNING: bd's auto-commit is the repo's only commit — cannot undo it; leaving as-is." >&2
         fi
     else
-        for f in AGENTS.md CLAUDE.md .gitignore .beads; do
+        for f in AGENTS.md .gitignore .beads; do
             git add -A -- "$f" 2>/dev/null || true
         done
         git commit --amend --no-edit -m "chore(beads): initialize bd tracker" --quiet
@@ -155,41 +149,15 @@ elif [ "$NO_COMMIT" = true ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 7. Verify the SessionStart prime hook is wired in the LIVE settings.
-#
-#    The framework template ships the hook; this step checks that it is
-#    active in a live settings file (.claude/settings.json or
-#    .claude/settings.local.json). On miss: WARN with the exact remediation
-#    command (not a hard failure — forks maintaining hand-rolled settings are
-#    a supported posture). A secondary template check ensures template drift
-#    still surfaces regardless of the live-settings result.
+# 7. Verify the SessionStart prime hook is wired in the Antigravity plugin.
 # ---------------------------------------------------------------------------
-_live_settings=""
-if [ -f ".claude/settings.json" ]; then
-    _live_settings=".claude/settings.json"
-elif [ -f ".claude/settings.local.json" ]; then
-    _live_settings=".claude/settings.local.json"
-fi
-
-if [ -n "$_live_settings" ]; then
-    if grep -q 'bd prime --hook-json' "$_live_settings" 2>/dev/null; then
-        echo "OK: SessionStart \`bd prime --hook-json\` hook present in ${_live_settings}."
-    else
-        echo "WARNING: ${_live_settings} exists but lacks the SessionStart \`bd prime --hook-json\` hook." >&2
-        echo "  bd context will not be injected at session start." >&2
-        echo "  Remediation: cp .claude/settings.template.json .claude/settings.local.json" >&2
-    fi
+_hooks_file=".agents/plugins/gembaflow-flow/hooks.json"
+_session_hook=".agents/plugins/gembaflow-flow/hooks/session-start-agy.sh"
+if [ -f "$_hooks_file" ] && grep -q 'session-start-agy.sh' "$_hooks_file" 2>/dev/null && \
+   [ -f "$_session_hook" ] && grep -q 'bd prime' "$_session_hook" 2>/dev/null; then
+    echo "OK: SessionStart \`bd prime\` hook present in ${_hooks_file} -> ${_session_hook}."
 else
-    echo "WARNING: No live Claude Code settings file found (.claude/settings.json or .claude/settings.local.json)." >&2
-    echo "  bd permission gates, board-render hooks, and the bd prime context hook are all inactive." >&2
-    echo "  Remediation: cp .claude/settings.template.json .claude/settings.local.json" >&2
-fi
-
-# Secondary check: template drift surfaces even when the live-settings check passes.
-if grep -q 'bd prime --hook-json' .claude/settings.template.json 2>/dev/null; then
-    echo "OK: SessionStart \`bd prime --hook-json\` hook present in .claude/settings.template.json (template baseline)."
-else
-    echo "WARNING: .claude/settings.template.json lacks the SessionStart \`bd prime --hook-json\` hook — template has drifted; see docs/BEADS.md." >&2
+    echo "WARNING: ${_hooks_file} or ${_session_hook} lacks the SessionStart \`bd prime\` hook — plugin may have drifted; see docs/BEADS.md." >&2
 fi
 
 echo ""

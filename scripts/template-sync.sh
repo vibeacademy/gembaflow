@@ -130,7 +130,7 @@ path_allowed_for_bootstrap_reentry() {
 ###############################################################################
 # Hybrid agent file handling (#363)
 #
-# `.claude/agents/*.md` is classified as hybrid in docs/DISTRIBUTION.md:
+# `.agents/plugins/gembaflow-flow/agents/*.md` is classified as hybrid in docs/DISTRIBUTION.md:
 # framework persona + restrictions live between `<!-- FRAMEWORK:START -->` and
 # `<!-- FRAMEWORK:END -->` markers; project-specific specialization written by
 # `/bootstrap-agents` lives outside those markers. The sync must only update
@@ -150,7 +150,7 @@ is_hybrid_agent_path() {
   local normalized_path
   normalized_path="$(normalize_rel_path "$path")"
   case "$normalized_path" in
-    .claude/agents/*.md)
+    .agents/plugins/gembaflow-flow/agents/*.md|.claude/agents/*.md)
       return 0
       ;;
   esac
@@ -218,7 +218,7 @@ is_user_content_path() {
   # Paths that are explicitly user-content per docs/DISTRIBUTION.md
   # Check exact paths first
   case "$normalized_path" in
-    "CHANGELOG.md"|"package-lock.json"|"render.yaml"|"eslint.config.mjs"|"tsconfig.json"|"tsconfig.tsbuildinfo"|"next.config.ts"|"next-env.d.ts"|"vitest.config.ts"|"vitest.setup.ts"|".claude/settings.local.json")
+    "CHANGELOG.md"|"package-lock.json"|"render.yaml"|"eslint.config.mjs"|"tsconfig.json"|"tsconfig.tsbuildinfo"|"next.config.ts"|"next-env.d.ts"|"vitest.config.ts"|"vitest.setup.ts"|".agents/mode.local")
       return 0
       ;;
     "docs/PRODUCT-REQUIREMENTS.md"|"docs/PRODUCT-ROADMAP.md")
@@ -465,13 +465,13 @@ echo "Created rollback tag: $ROLLBACK_TAG (local-only)"
 FILES_CHANGED=()
 FILES_SKIPPED_OVERRIDE=()
 FILES_SKIPPED_RUNTIME=()
-HYBRID_AGENTS_UPDATED=()       # .claude/agents/*.md with markers, framework section merged
-HYBRID_AGENTS_LEGACY_SKIPPED=() # .claude/agents/*.md without markers, preserved local
+HYBRID_AGENTS_UPDATED=()       # agents/*.md with markers, framework section merged
+HYBRID_AGENTS_LEGACY_SKIPPED=() # agents/*.md without markers, preserved local
 
-# Mode-registry summary (#406). `.claude/modes/` is a fork-extensible registry —
-# upstream files are synced like any other directory, but fork-local files are
-# never touched (the find loop only iterates upstream files, so anything fork-
-# local is implicitly preserved). We surface the split explicitly in the sync
+# Mode-registry summary (#406). `skills/mode/references/` is a fork-extensible
+# registry — upstream files are synced like any other directory, but fork-local
+# files are never touched (the find loop only iterates upstream files, so anything
+# fork-local is implicitly preserved). We surface the split explicitly in the sync
 # log so the maintainer can see at a glance which fork-local modes survived.
 modes_summary_log() {
   local upstream_modes_dir="$1"
@@ -480,8 +480,11 @@ modes_summary_log() {
   local upstream_count
   upstream_count=$(find "$upstream_modes_dir" -maxdepth 1 -type f -name '*.md' | wc -l | tr -d ' ')
 
+  local local_modes_dir=".agents/plugins/gembaflow-flow/skills/mode/references"
+  [ -d "$local_modes_dir" ] || local_modes_dir=".claude/modes"
+
   local fork_local=()
-  if [ -d ".claude/modes" ]; then
+  if [ -d "$local_modes_dir" ]; then
     while IFS= read -r local_file; do
       [ -z "$local_file" ] && continue
       local rel
@@ -489,7 +492,7 @@ modes_summary_log() {
       if [ ! -f "$upstream_modes_dir/$rel" ]; then
         fork_local+=("${rel%.md}")
       fi
-    done < <(find ".claude/modes" -maxdepth 1 -type f -name '*.md')
+    done < <(find "$local_modes_dir" -maxdepth 1 -type f -name '*.md')
   fi
 
   if [ "${#fork_local[@]}" -eq 0 ]; then
@@ -520,7 +523,8 @@ else
 
     if [ -d "$upstream_path" ]; then
       # Friendly log line for the mode registry (#406).
-      if [ "$(normalize_rel_path "$sync_path")" = ".claude/modes" ]; then
+      local_norm="$(normalize_rel_path "$sync_path")"
+      if [ "$local_norm" = ".agents/plugins/gembaflow-flow/skills/mode/references" ] || [ "$local_norm" = ".claude/modes" ]; then
         modes_summary_log "$upstream_path"
       fi
       # Directory sync: iterate over each file in the upstream directory

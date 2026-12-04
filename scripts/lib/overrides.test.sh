@@ -76,12 +76,12 @@ echo
 echo "Test 3: Exact path match"
 cat > "$WORK_DIR/exact" <<'EOF'
 scripts/doctor.sh
-.claude/agents/system-architect.md
+.agents/plugins/gembaflow-flow/agents/system-architect.md
 EOF
 load_override_patterns "$WORK_DIR/exact"
 assert_eq "loaded 2 patterns" "2" "${#OVERRIDE_PATTERNS[@]}"
 assert_match "doctor.sh listed -> match" "scripts/doctor.sh"
-assert_match "agent file listed -> match" ".claude/agents/system-architect.md"
+assert_match "agent file listed -> match" ".agents/plugins/gembaflow-flow/agents/system-architect.md"
 assert_no_match "unrelated file -> no match" "scripts/template-sync.sh"
 
 echo
@@ -115,7 +115,7 @@ echo
 echo "Test 6: Glob patterns"
 cat > "$WORK_DIR/globs" <<'EOF'
 scripts/*.sh
-.claude/agents/worker-*.md
+.agents/plugins/gembaflow-flow/agents/worker-*.md
 docs/**
 EOF
 load_override_patterns "$WORK_DIR/globs"
@@ -124,8 +124,8 @@ assert_match "scripts/*.sh matches scripts/workshop-setup.sh" "scripts/workshop-
 # Bash pattern matching: `*` is greedy and crosses `/`, so a glob anchored to
 # a directory prefix matches nested files too. Documented in overrides.sh.
 assert_match "scripts/*.sh also matches nested file (bash glob is greedy)" "scripts/lib/overrides.sh"
-assert_match "worker-*.md matches worker-engineer" ".claude/agents/worker-engineer.md"
-assert_no_match "worker-*.md does NOT match other agents" ".claude/agents/system-architect.md"
+assert_match "worker-*.md matches worker-engineer" ".agents/plugins/gembaflow-flow/agents/worker-engineer.md"
+assert_no_match "worker-*.md does NOT match other agents" ".agents/plugins/gembaflow-flow/agents/system-architect.md"
 
 echo
 echo "Test 7: Reloading replaces previous patterns"

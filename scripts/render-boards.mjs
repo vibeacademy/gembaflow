@@ -3,7 +3,7 @@
 // self-contained HTML boards — .gembaflow-boards/kanban.html and
 // .gembaflow-boards/techtree.html.
 //
-// Invoked automatically by .claude/hooks/render-boards-on-bd.sh once per
+// Invoked automatically by .agents/plugins/gembaflow-flow/hooks/stop-render-boards-agy.sh once per
 // assistant turn (Stop hook) and on session start (SessionStart hook), and
 // manually via /board-refresh.
 //

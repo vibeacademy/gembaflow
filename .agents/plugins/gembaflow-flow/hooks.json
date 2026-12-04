@@ -1,0 +1,48 @@
+{
+  "safety-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|read_file|edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/safety-guard.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "github-account-switcher": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/ensure-github-account-agy.sh",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "beads-session-start": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./hooks/session-start-agy.sh",
+        "timeout": 30
+      }
+    ]
+  },
+  "beads-board-refresh": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./hooks/stop-render-boards-agy.sh",
+        "timeout": 30
+      }
+    ]
+  }
+}

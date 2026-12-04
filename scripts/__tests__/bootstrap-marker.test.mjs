@@ -51,7 +51,7 @@ function git(cwd, ...args) {
  * @param {object} opts
  * @param {object|null} opts.versionManifest - .gembaflow-version content
  * @param {object|null} opts.config          - .gembaflow-config.json content
- * @param {string|null} opts.statusFile      - .claude/.bootstrap-status content
+ * @param {string|null} opts.statusFile      - .gembaflow-meta/.bootstrap-status content
  */
 function makeRepo({ versionManifest = null, config = null, statusFile = null } = {}) {
   const repo = mkdtempSync(join(workDir, "repo-"));
@@ -70,8 +70,8 @@ function makeRepo({ versionManifest = null, config = null, statusFile = null } =
     writeFileSync(join(repo, ".gembaflow-config.json"), JSON.stringify(config, null, 2));
   }
   if (statusFile !== null) {
-    mkdirSync(join(repo, ".claude"), { recursive: true });
-    writeFileSync(join(repo, ".claude", ".bootstrap-status"), statusFile);
+    mkdirSync(join(repo, ".gembaflow-meta"), { recursive: true });
+    writeFileSync(join(repo, ".gembaflow-meta", ".bootstrap-status"), statusFile);
   }
   return repo;
 }

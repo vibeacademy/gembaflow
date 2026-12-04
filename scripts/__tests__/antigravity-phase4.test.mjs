@@ -1,0 +1,161 @@
+// @vitest-environment node
+import { describe, it, expect } from "vitest";
+import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { resolve, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = resolve(__dirname, "../..");
+const PLUGIN_ROOT = resolve(REPO_ROOT, ".agents/plugins/gembaflow-flow");
+
+function walkFiles(dir) {
+  const results = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      results.push(...walkFiles(full));
+    } else {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+describe("Antigravity Phase 4 workflows, UI specialists, & skill upgrades", () => {
+  it("declares valid v2.0.0 gembaflow-flow plugin manifest", () => {
+    const manifestPath = resolve(PLUGIN_ROOT, "plugin.json");
+    expect(existsSync(manifestPath)).toBe(true);
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    expect(manifest.name).toBe("gembaflow-flow");
+    expect(manifest.version).toBe("2.0.0");
+  });
+
+  describe("run_workflow scripts and schemas", () => {
+    const workflows = [
+      {
+        name: "swarm_variants",
+        script: "workflows/swarm_variants.py",
+        manifest: "workflows/swarm_variants.workflow.json",
+        requiredTokens: [
+          'workspace="share"',
+          "parallel(",
+          "github-ticket-worker",
+          "WORKER_RESULT_SCHEMA",
+          "phase(",
+        ],
+      },
+      {
+        name: "drain_runner",
+        script: "workflows/drain_runner.py",
+        manifest: "workflows/drain_runner.workflow.json",
+        requiredTokens: [
+          "safety:hot",
+          "reversibles_window_min",
+          "consecutive_failures >= 3",
+          "merged_not_deployed_count >= 2",
+          "CYCLE_RESULT_SCHEMA",
+          "os.replace(",
+        ],
+      },
+    ];
+
+    for (const wf of workflows) {
+      it(`${wf.name}: script and workflow.json manifest exist and are valid`, () => {
+        const scriptPath = resolve(PLUGIN_ROOT, wf.script);
+        const manifestPath = resolve(PLUGIN_ROOT, wf.manifest);
+        expect(existsSync(scriptPath)).toBe(true);
+        expect(existsSync(manifestPath)).toBe(true);
+
+        const source = readFileSync(scriptPath, "utf8");
+        for (const token of wf.requiredTokens) {
+          expect(source).toContain(token);
+        }
+
+        const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+        expect(manifest.name).toBe(wf.name);
+        expect(manifest.argsSchema?.type).toBe("object");
+        expect(Array.isArray(manifest.argsSchema?.required)).toBe(true);
+        expect(manifest.argsSchema.required.length).toBeGreaterThan(0);
+      });
+    }
+  });
+
+  describe("skill upgrades & UI exploration surface", () => {
+    it("swarm-variants uses workspace: share and run_workflow while keeping PR serialization", () => {
+      const text = readFileSync(
+        resolve(PLUGIN_ROOT, "skills/swarm-variants/SKILL.md"),
+        "utf8",
+      );
+      expect(text).toContain('workspace: "share"');
+      expect(text).toContain("swarm_variants.py");
+      expect(text).toContain("Serialize PR creation");
+      expect(text).toContain("Never auto-merge any PR");
+    });
+
+    it("drain uses drain_runner.py with /goal fallback while forbidding gh pr merge", () => {
+      const text = readFileSync(
+        resolve(PLUGIN_ROOT, "skills/drain/SKILL.md"),
+        "utf8",
+      );
+      expect(text).toContain("drain_runner.py");
+      expect(text).toContain("--driver goal");
+      expect(text).toContain("never invoke `gh pr merge` directly");
+      expect(text).toContain("safety:hot");
+    });
+
+    it("validate-epic adds browser visual preview check verified against BROWSER_HOST_FACTS", () => {
+      const text = readFileSync(
+        resolve(PLUGIN_ROOT, "skills/validate-epic/SKILL.md"),
+        "utf8",
+      );
+      expect(text).toContain("## 5b. Visual preview smoke check");
+      expect(text).toContain("BROWSER_HOST_FACTS");
+      expect(text).toContain("--skip-visual");
+      expect(text).toContain("<!-- bdd-results -->");
+    });
+
+    it("mockup skill and archetype reference templates exist", () => {
+      expect(existsSync(resolve(PLUGIN_ROOT, "skills/mockup/SKILL.md"))).toBe(true);
+      expect(
+        existsSync(resolve(PLUGIN_ROOT, "skills/mockup/references/SCHEMA.md")),
+      ).toBe(true);
+      const templatesDir = resolve(PLUGIN_ROOT, "skills/mockup/references/templates");
+      expect(existsSync(join(templatesDir, "styles.json"))).toBe(true);
+      for (const archetype of ["dashboard", "editor", "landing", "marketplace", "wizard"]) {
+        expect(existsSync(join(templatesDir, archetype, "skeleton.html"))).toBe(true);
+      }
+    });
+
+    it("includes all 4 UI specialist agents", () => {
+      for (const agent of [
+        "a11y-engineer.md",
+        "i18n-engineer.md",
+        "data-viz-engineer.md",
+        "compliance-engineer.md",
+      ]) {
+        expect(existsSync(resolve(PLUGIN_ROOT, "agents", agent))).toBe(true);
+      }
+    });
+
+    it("pyproject.toml excludes Antigravity workflows from ruff", () => {
+      const toml = readFileSync(resolve(REPO_ROOT, "pyproject.toml"), "utf8");
+      expect(toml).toContain(".agents/plugins/**/workflows");
+    });
+
+    it("contains zero legacy Claude Code primitives across AGENTS.md and plugin files", () => {
+      const forbidden = /AskUserQuestion|TodoWrite|SubagentType|\.claude\/|CLAUDE\.md/;
+      const files = [
+        resolve(REPO_ROOT, "AGENTS.md"),
+        ...walkFiles(resolve(PLUGIN_ROOT, "agents")),
+        ...walkFiles(resolve(PLUGIN_ROOT, "skills")),
+        ...walkFiles(resolve(PLUGIN_ROOT, "rules")),
+        ...walkFiles(resolve(PLUGIN_ROOT, "hooks")),
+        ...walkFiles(resolve(PLUGIN_ROOT, "workflows")),
+      ];
+      for (const file of files) {
+        const content = readFileSync(file, "utf8");
+        expect(content, `legacy Claude reference in ${file}`).not.toMatch(forbidden);
+      }
+    });
+  });
+});

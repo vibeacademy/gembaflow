@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<!-- mockup:archetype editor -->
+<!-- mockup:primary-color __FILL__ -->
+<!-- mockup:a11y-target __FILL__ -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1440" />
+  <title>Editor Mockup</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --primary: #3E63DD;
+      --bg: #F9F9FB;
+      --surface: #FFFFFF;
+      --text: #1C2024;
+      --text-muted: #60646C;
+      --border: #E0E1E6;
+      --radius: 8px;
+      --font-heading: system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    /* <!-- mockup:style-vars --> */
+    :root {
+      --success: #2F9E68;
+      --warning: #B98900;
+      --error: #CE2C31;
+    }
+    body { background: var(--bg); color: var(--text); font-family: var(--font-body); min-width: 1440px; }
+    h1, h2, h3, h4 { font-family: var(--font-heading); }
+    .shimmer { position: relative; overflow: hidden; background: var(--border); }
+    .shimmer::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent);
+      animation: shimmer 1.6s infinite; }
+    @keyframes shimmer { 100% { transform: translateX(100%); } }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="flex h-screen flex-col">
+
+    <!-- Toolbar header -->
+    <header class="h-14 flex items-center justify-between px-4 border-b border-[var(--border)] bg-[var(--surface)]">
+      <div class="flex items-center gap-3">
+        <div class="h-6 w-6 rounded-[var(--radius)] bg-[var(--primary)]"></div>
+        <span class="font-semibold text-sm"><!-- mockup:fill product-name -->Placeholder Product</span>
+        <span class="text-[var(--text-muted)] text-sm">/ Untitled project</span>
+      </div>
+      <nav aria-label="Editor toolbar" class="flex items-center gap-2 text-sm">
+        <!-- mockup:fill toolbar-actions -->
+        <button class="rounded-[var(--radius)] border border-[var(--border)] px-3 py-1.5">Undo</button>
+        <button class="rounded-[var(--radius)] border border-[var(--border)] px-3 py-1.5">Redo</button>
+        <button class="rounded-[var(--radius)] border border-[var(--border)] px-3 py-1.5">Preview</button>
+        <button class="rounded-[var(--radius)] bg-[var(--primary)] px-4 py-1.5 font-medium text-white">
+          <!-- mockup:fill primary-cta-label -->Publish
+        </button>
+      </nav>
+    </header>
+
+    <!-- Error state: non-blocking toast strip under the toolbar -->
+    <section aria-label="Error notice" class="flex items-center gap-3 px-4 py-2 text-sm border-b"
+             style="border-color: var(--error); color: var(--error); background: color-mix(in srgb, var(--error) 8%, transparent);">
+      <span class="font-semibold">Autosave failed.</span>
+      <span>Your last change was not saved. Working offline until the connection returns.</span>
+      <button class="ml-auto underline font-medium">Retry now</button>
+    </section>
+
+    <div class="flex flex-1 overflow-hidden">
+
+      <!-- Item tree sidebar -->
+      <aside class="w-64 shrink-0 border-r border-[var(--border)] bg-[var(--surface)] flex flex-col" aria-label="Project items">
+        <header class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+          <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Items</h2>
+          <button class="text-sm" style="color: var(--primary);" aria-label="Add item">+</button>
+        </header>
+        <nav aria-label="Item tree" class="flex-1 overflow-y-auto px-2 py-3 text-sm">
+          <ul class="space-y-0.5">
+            <!-- mockup:fill tree-items -->
+            <li>
+              <span class="flex items-center gap-2 rounded-[var(--radius)] px-2 py-1.5 font-medium">
+                <span class="text-[var(--text-muted)]">&#9662;</span> Group one
+              </span>
+              <ul class="ml-5 space-y-0.5 border-l border-[var(--border)] pl-2">
+                <li><a href="#" class="block rounded-[var(--radius)] px-2 py-1.5 bg-[var(--primary)] text-white">Item alpha</a></li>
+                <li><a href="#" class="block rounded-[var(--radius)] px-2 py-1.5 text-[var(--text-muted)] hover:bg-[var(--bg)]">Item beta</a></li>
+              </ul>
+            </li>
+            <li>
+              <span class="flex items-center gap-2 rounded-[var(--radius)] px-2 py-1.5 font-medium">
+                <span class="text-[var(--text-muted)]">&#9656;</span> Group two
+              </span>
+            </li>
+            <!-- Loading state: branch still fetching -->
+            <li aria-busy="true" class="ml-5 space-y-1.5 pl-2 pt-1.5">
+              <div class="shimmer h-5 w-4/5 rounded"></div>
+              <div class="shimmer h-5 w-3/5 rounded"></div>
+            </li>
+          </ul>
+        </nav>
+        <footer class="px-4 py-3 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">3 items &middot; last edited just now</footer>
+      </aside>
+
+      <!-- Canvas area -->
+      <main class="flex-1 overflow-auto p-8" aria-label="Canvas">
+        <div class="mx-auto h-full max-w-4xl">
+          <!-- mockup:fill canvas-placeholder -->
+          <section class="flex h-full min-h-[480px] flex-col items-center justify-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)]">
+            <!-- Empty state: nothing on the canvas yet -->
+            <div aria-label="Empty state" class="text-center">
+              <div class="mx-auto h-12 w-12 rounded-[var(--radius)] border border-dashed border-[var(--border)]"></div>
+              <h1 class="mt-4 text-base font-semibold">The canvas is empty</h1>
+              <p class="mt-1 max-w-sm text-sm text-[var(--text-muted)]"><!-- mockup:fill empty-state-copy -->Select an item from the tree, or drop a block here to start composing.</p>
+              <button class="mt-4 rounded-[var(--radius)] bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white">Add first block</button>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- Properties panel -->
+      <aside class="w-72 shrink-0 border-l border-[var(--border)] bg-[var(--surface)] flex flex-col" aria-label="Properties">
+        <header class="px-4 py-3 border-b border-[var(--border)]">
+          <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Properties</h2>
+        </header>
+        <form class="flex-1 overflow-y-auto px-4 py-4 space-y-5 text-sm">
+          <!-- mockup:fill properties-fields -->
+          <div>
+            <label for="prop-label" class="block font-medium">Label</label>
+            <input id="prop-label" type="text" value="Item alpha"
+                   class="mt-1 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5" />
+          </div>
+          <div>
+            <label for="prop-kind" class="block font-medium">Kind</label>
+            <select id="prop-kind" class="mt-1 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5">
+              <option>Standard</option>
+              <option>Featured</option>
+            </select>
+          </div>
+          <div>
+            <span class="block font-medium">Visibility</span>
+            <div class="mt-2 space-y-1.5">
+              <label class="flex items-center gap-2"><input type="radio" name="prop-vis" checked /> <span>Visible</span></label>
+              <label class="flex items-center gap-2"><input type="radio" name="prop-vis" /> <span class="text-[var(--text-muted)]">Hidden</span></label>
+            </div>
+          </div>
+          <div>
+            <label for="prop-notes" class="block font-medium">Notes</label>
+            <textarea id="prop-notes" rows="3" placeholder="Optional notes about this item..."
+                      class="mt-1 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 placeholder-[var(--text-muted)]"></textarea>
+          </div>
+        </form>
+        <footer class="border-t border-[var(--border)] px-4 py-3">
+          <button class="w-full rounded-[var(--radius)] border border-[var(--border)] px-3 py-2 text-sm">Reset to defaults</button>
+        </footer>
+      </aside>
+
+    </div>
+  </div>
+</body>
+</html>

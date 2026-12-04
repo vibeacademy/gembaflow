@@ -20,8 +20,8 @@
 #   }
 #
 # duration_seconds derivation (best available signal, never fabricated):
-#   1. `started:<ISO8601>` line in `.claude/.bootstrap-status` (appended when
-#      phase0 is marked complete)
+#   1. `started:<ISO8601>` line in `.gembaflow-meta/.bootstrap-status` (or legacy `.claude/.bootstrap-status`)
+#      when phase0 is marked complete
 #   2. `.gembaflow-version` `installedAt` (stamped by codespace-postcreate.sh
 #      at container create, or by bootstrap.sh Phase 4 version stamp)
 #   3. neither → null
@@ -55,7 +55,8 @@ GEMBAFLOW_MARKER_FALLBACK_BRANCH="gembaflow/bootstrap-marker"
 # Prints the bootstrap start time as an epoch, or nothing when no reliable
 # timing signal exists.
 gembaflow_bootstrap_start_epoch() {
-    local status_file=".claude/.bootstrap-status"
+    local status_file=".gembaflow-meta/.bootstrap-status"
+    [ -f "$status_file" ] || status_file=".claude/.bootstrap-status"
     local iso=""
 
     if [ -f "$status_file" ]; then

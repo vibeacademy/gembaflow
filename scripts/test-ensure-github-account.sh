@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/test-ensure-github-account.sh — routing tests for
-# .claude/hooks/ensure-github-account.sh (bb-9hy).
+# .agents/plugins/gembaflow-flow/hooks/ensure-github-account-agy.sh (bb-9hy).
 #
 # Run: ./scripts/test-ensure-github-account.sh
 # Exit 0 if all cases pass, 1 otherwise.
@@ -14,7 +14,7 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HOOK="$SCRIPT_DIR/../.claude/hooks/ensure-github-account.sh"
+HOOK="$SCRIPT_DIR/../.agents/plugins/gembaflow-flow/hooks/ensure-github-account-agy.sh"
 
 if ! command -v jq >/dev/null 2>&1; then
     echo "jq not found on PATH (the hook requires it)"
@@ -50,56 +50,57 @@ export GEMBAFLOW_REVIEWER_ACCOUNT=test-reviewer
 PASSED=0
 FAILED=0
 
-# run_case <name> <expected exit> <expected switch ("none" or account)> <command> [tool_name]
+# run_case <name> <expected decision ("allow"|"deny")> <expected switch ("none" or account)> <command> [tool_name]
 run_case() {
-    local name="$1" want_exit="$2" want_switch="$3" command="$4" tool="${5:-Bash}"
+    local name="$1" want_decision="$2" want_switch="$3" command="$4" tool="${5:-run_command}"
     : >"$SWITCH_LOG"
-    local input got_exit got_switch
-    input=$(jq -n --arg t "$tool" --arg c "$command" '{tool_name: $t, tool_input: {command: $c}}')
-    echo "$input" | bash "$HOOK" >/dev/null 2>"$WORK/stderr"
+    local input out got_exit got_decision got_switch
+    input=$(jq -n --arg t "$tool" --arg c "$command" '{toolCall: {name: $t, args: {CommandLine: $c}}}')
+    out=$(echo "$input" | bash "$HOOK" 2>"$WORK/stderr")
     got_exit=$?
+    got_decision=$(printf '%s' "$out" | jq -r '.decision // "missing"' 2>/dev/null || echo "invalid")
     got_switch="$(tr -d '\n' <"$SWITCH_LOG")"
     [ -z "$got_switch" ] && got_switch="none"
-    if [ "$got_exit" = "$want_exit" ] && [ "$got_switch" = "$want_switch" ]; then
+    if [ "$got_exit" = "0" ] && [ "$got_decision" = "$want_decision" ] && [ "$got_switch" = "$want_switch" ]; then
         echo "  PASS: $name"
         PASSED=$((PASSED + 1))
     else
-        echo "  FAIL: $name (exit $got_exit want $want_exit; switch '$got_switch' want '$want_switch')"
+        echo "  FAIL: $name (exit $got_exit, decision '$got_decision' want '$want_decision'; switch '$got_switch' want '$want_switch')"
         FAILED=$((FAILED + 1))
     fi
 }
 
 NL=$'\n'
 
-echo "ensure-github-account hook routing"
-run_case "worker-only create"            0 test-worker   'gh pr create --title "x" --body-file b.md'
-run_case "worker with env prefix"        0 test-worker   'GH_DEBUG=1 gh pr create --fill'
-run_case "reviewer-only comment"         0 test-reviewer 'gh pr comment 8 --body-file review.md'
-run_case "reviewer-only review"          0 test-reviewer 'gh pr review 8 --approve'
-run_case "reviewer after &&"             0 test-reviewer 'gh api user --jq .login && gh pr comment 8 --body-file r.md'
-run_case "both patterns blocked"         2 none          "gh pr create --fill${NL}gh pr comment 8 --body-file r.md"
-run_case "both via && blocked"           2 none          'gh pr create --fill && gh pr review 8 --approve'
-run_case "heredoc body line + post"      2 none          "cat > r.md <<'EOF'${NL}gh pr create${NL}EOF${NL}gh pr comment 8 --body-file r.md"
-run_case "passthrough other gh"          0 none          'gh pr view 8 --json state'
-run_case "passthrough non-gh"            0 none          'npm test'
-run_case "read-only grep mention"        0 none          'grep -n "gh pr create" docs/x.md'
-run_case "read-only jq mention of both"  0 none          "jq -r 'select(.cmd|test(\"gh pr create, gh pr comment\"))' log.json"
-run_case "echo mention of both"          0 none          'echo "use gh pr create then gh pr review"'
-run_case "if/then comment"               0 test-reviewer 'if true; then gh pr comment 8 --body-file r.md; fi'
-run_case "then on new line"              0 test-reviewer "if true${NL}then gh pr comment 8 --body-file r.md${NL}fi"
-run_case "brace group comment"           0 test-reviewer '{ gh pr comment 8 --body-file r.md; }'
-run_case "negated review"                0 test-reviewer '! gh pr review 8 --approve'
-run_case "loop do create"                0 test-worker   'for i in 1; do gh pr create --fill; done'
-run_case "-R repo create"                0 test-worker   'gh -R o/r pr create --fill'
-run_case "--repo= comment"               0 test-reviewer 'gh --repo=o/r pr comment 8 --body-file r.md'
-run_case "--repo space review"           0 test-reviewer 'gh --repo o/r pr review 8 --approve'
-run_case "keyword suffix no match"       0 none          'echo x; /x/redo gh pr comment 8'
-run_case "identifier suffix no match"    0 none          'undo gh pr create --fill'
-run_case "if at start review"            0 test-reviewer 'if gh pr review 8 --approve; then :; fi'
-run_case "while at start comment"        0 test-reviewer 'while gh pr comment 8 --body-file r.md; do break; done'
-run_case "until suffix no match"         0 none          'echo x; /x/until gh pr comment 8'
-run_case "limit: xargs prefix"          0 none          'echo 8 | xargs gh pr comment'
-run_case "non-Bash tool ignored"        0 none          'gh pr create' Edit
+echo "ensure-github-account-agy hook routing"
+run_case "worker-only create"            allow test-worker   'gh pr create --title "x" --body-file b.md'
+run_case "worker with env prefix"        allow test-worker   'GH_DEBUG=1 gh pr create --fill'
+run_case "reviewer-only comment"         allow test-reviewer 'gh pr comment 8 --body-file review.md'
+run_case "reviewer-only review"          allow test-reviewer 'gh pr review 8 --approve'
+run_case "reviewer after &&"             allow test-reviewer 'gh api user --jq .login && gh pr comment 8 --body-file r.md'
+run_case "both patterns blocked"         deny  none          "gh pr create --fill${NL}gh pr comment 8 --body-file r.md"
+run_case "both via && blocked"           deny  none          'gh pr create --fill && gh pr review 8 --approve'
+run_case "heredoc body line + post"      deny  none          "cat > r.md <<'EOF'${NL}gh pr create${NL}EOF${NL}gh pr comment 8 --body-file r.md"
+run_case "passthrough other gh"          allow none          'gh pr view 8 --json state'
+run_case "passthrough non-gh"            allow none          'npm test'
+run_case "read-only grep mention"        allow none          'grep -n "gh pr create" docs/x.md'
+run_case "read-only jq mention of both"  allow none          "jq -r 'select(.cmd|test(\"gh pr create, gh pr comment\"))' log.json"
+run_case "echo mention of both"          allow none          'echo "use gh pr create then gh pr review"'
+run_case "if/then comment"               allow test-reviewer 'if true; then gh pr comment 8 --body-file r.md; fi'
+run_case "then on new line"              allow test-reviewer "if true${NL}then gh pr comment 8 --body-file r.md${NL}fi"
+run_case "brace group comment"           allow test-reviewer '{ gh pr comment 8 --body-file r.md; }'
+run_case "negated review"                allow test-reviewer '! gh pr review 8 --approve'
+run_case "loop do create"                allow test-worker   'for i in 1; do gh pr create --fill; done'
+run_case "-R repo create"                allow test-worker   'gh -R o/r pr create --fill'
+run_case "--repo= comment"               allow test-reviewer 'gh --repo=o/r pr comment 8 --body-file r.md'
+run_case "--repo space review"           allow test-reviewer 'gh --repo o/r pr review 8 --approve'
+run_case "keyword suffix no match"       allow none          'echo x; /x/redo gh pr comment 8'
+run_case "identifier suffix no match"    allow none          'undo gh pr create --fill'
+run_case "if at start review"            allow test-reviewer 'if gh pr review 8 --approve; then :; fi'
+run_case "while at start comment"        allow test-reviewer 'while gh pr comment 8 --body-file r.md; do break; done'
+run_case "until suffix no match"         allow none          'echo x; /x/until gh pr comment 8'
+run_case "limit: xargs prefix"           allow none          'echo 8 | xargs gh pr comment'
+run_case "non-run_command tool ignored"  allow none          'gh pr create' replace_file_content
 
 echo ""
 echo "Passed: $PASSED  Failed: $FAILED"

@@ -1,0 +1,27 @@
+{
+  "name": "swarm_variants",
+  "description": "Fan out 2-5 parallel github-ticket-worker variants in Antigravity workspace='share' working copies, returning structured ready-to-open-PR payloads for serial Phase 4 PR creation.",
+  "argsSchema": {
+    "type": "object",
+    "required": ["bead_id", "bead_title", "bead_description", "variants"],
+    "properties": {
+      "bead_id": { "type": "string" },
+      "bead_title": { "type": "string" },
+      "bead_description": { "type": "string" },
+      "variants": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 5,
+        "items": {
+          "type": "object",
+          "required": ["letter", "branch", "brief"],
+          "properties": {
+            "letter": { "type": "string" },
+            "branch": { "type": "string" },
+            "brief": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

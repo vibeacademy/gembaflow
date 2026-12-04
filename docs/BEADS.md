@@ -4,7 +4,7 @@ How the framework pins, installs, initializes, and upgrades the
 [beads](https://github.com/gastownhall/beads) issue tracker (`bd`). For the
 label vocabulary and agent/renderer conventions, see
 `docs/BEADS-CONVENTIONS.md` (canonical); for the board-model mapping, see
-CLAUDE.md § "Work-Item Tracking (Beads)".
+`AGENTS.md` § "Work-Item Tracking (Beads)".
 
 ## Why a hard pin
 
@@ -68,8 +68,8 @@ The script encodes the two costliest adoption gotchas (report §4, 1–2):
    own git hooks are installed but never fire. Init uses `--skip-hooks`; the
    `.beads/issues.jsonl` mirror comes from `bd config set export.auto true`,
    not from a hook. Never rely on bd's git hooks.
-2. **Framework-conflicting agent boilerplate** — bd's AGENTS.md and managed
-   CLAUDE.md block tell agents to `bd close` on completion and to prefer
+2. **Framework-conflicting agent boilerplate** — bd's default agent
+   boilerplate tells agents to `bd close` on completion and to prefer
    `bd remember`, which conflicts with the framework memory architecture.
    Init uses `--skip-agents`, then verifies no boilerplate landed (and
    removes it if a future bd writes it anyway).
@@ -80,11 +80,10 @@ amends bd's auto-commit to `chore(beads): initialize bd tracker` → verifies
 the SessionStart prime hook. Idempotent: re-runs re-assert `export.auto` and
 stop.
 
-The useful half of `bd setup claude` is adopted natively:
-`.claude/settings.template.json` ships a SessionStart hook (no matcher, so
-it also fires after compaction and `/clear`) that injects
-`bd prime --hook-json` — roughly 1.2k tokens of tracker context that survive
-compaction.
+The useful half of `bd` session injection is adopted natively:
+`.agents/plugins/gembaflow-flow/hooks.json` wires a `SessionStart` hook
+(`hooks/session-start-agy.sh`) that injects `bd prime` tracker context
+at session start.
 
 ## `.beads/` git hygiene
 
@@ -118,7 +117,7 @@ and never hand-edit them to make the diff go away.
 ## Sync stays gated
 
 `bd dolt push` / `bd dolt pull` write against the git remote (a hidden ref)
-and stay behind an `ask` permission in `.claude/settings.template.json`.
+and stay behind an `ask` permission in `.agents/plugins/gembaflow-flow/hooks/safety-guard.sh`.
 Agents never sync autonomously. Do not weaken this when upgrading settings.
 
 ## bd 1.1.0 JSON output quirks (gotchas 9–10)
@@ -204,7 +203,7 @@ and a loud verification gate (count match + `bd dep cycles --json` empty +
   protocol already carries the countermeasure — when a bead's text
   contradicts the repo, the worker states its interpretation in the PR body
   and flags it for the reviewer to judge
-  (`.claude/agents/github-ticket-worker.md`, NON-NEGOTIABLE rule 7). Do not
+  (`.agents/plugins/gembaflow-flow/agents/github-ticket-worker.md`). Do not
   "fix" rot by rewriting descriptions; use `bd note` (mechanical-hygiene
   rule 4, `docs/BEADS-CONVENTIONS.md`).
 

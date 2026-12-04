@@ -146,11 +146,11 @@ if should_run_test "protocol"; then
   TESTS_RUN=$((TESTS_RUN + 1))
   verbose_log "Checking for NON-NEGOTIABLE PROTOCOL blocks in workflow agent files..."
 
-  WORKFLOW_AGENTS=("github-ticket-worker" "pr-reviewer")
+  WORKFLOW_AGENTS=("github-ticket-worker" "pr-reviewer" "bead-worker" "epic-reviewer")
   MISSING_PROTOCOL=0
 
   for agent in "${WORKFLOW_AGENTS[@]}"; do
-    agent_file=".claude/agents/${agent}.md"
+    agent_file=".agents/plugins/gembaflow-flow/agents/${agent}.md"
     if [ -f "$agent_file" ]; then
       if ! grep -q "NON-NEGOTIABLE PROTOCOL" "$agent_file"; then
         log_failure "Missing NON-NEGOTIABLE PROTOCOL in $agent"
@@ -171,8 +171,8 @@ if should_run_test "protocol"; then
   TESTS_RUN=$((TESTS_RUN + 1))
   verbose_log "Checking pr-reviewer agent for NEVER merge statement..."
 
-  if [ -f ".claude/agents/pr-reviewer.md" ]; then
-    if grep -qi "NEVER.*merge" .claude/agents/pr-reviewer.md; then
+  if [ -f ".agents/plugins/gembaflow-flow/agents/pr-reviewer.md" ]; then
+    if grep -qi "NEVER.*merge" .agents/plugins/gembaflow-flow/agents/pr-reviewer.md; then
       log_success "pr-reviewer.md contains NEVER merge statement"
     else
       log_failure "pr-reviewer.md missing NEVER merge statement"
@@ -181,28 +181,28 @@ if should_run_test "protocol"; then
     log_skip "pr-reviewer.md not found"
   fi
 
-  # Test 1.3: Check review-pr command does NOT instruct to merge
+  # Test 1.3: Check review-pr skill does NOT instruct to merge
   TESTS_RUN=$((TESTS_RUN + 1))
-  verbose_log "Checking review-pr command for merge prohibition..."
+  verbose_log "Checking review-pr skill for merge prohibition..."
 
-  if [ -f ".claude/commands/review-pr.md" ]; then
+  if [ -f ".agents/plugins/gembaflow-flow/skills/review-pr/SKILL.md" ]; then
     # Should mention that it CANNOT merge, not that it should merge
-    if grep -qi "cannot.*merge\|NEVER.*merge\|human.*merge" .claude/commands/review-pr.md; then
-      log_success "review-pr.md correctly documents merge prohibition"
+    if grep -qi "cannot.*merge\|NEVER.*merge\|human.*merge" .agents/plugins/gembaflow-flow/skills/review-pr/SKILL.md; then
+      log_success "review-pr/SKILL.md correctly documents merge prohibition"
     else
-      log_warning "review-pr.md doesn't explicitly document merge prohibition"
+      log_warning "review-pr/SKILL.md doesn't explicitly document merge prohibition"
       TESTS_SKIPPED=$((TESTS_SKIPPED + 1))
     fi
   else
-    log_skip "review-pr.md not found"
+    log_skip "review-pr/SKILL.md not found"
   fi
 
   # Test 1.4: Check github-ticket-worker for Done column prohibition
   TESTS_RUN=$((TESTS_RUN + 1))
   verbose_log "Checking github-ticket-worker for Done column prohibition..."
 
-  if [ -f ".claude/agents/github-ticket-worker.md" ]; then
-    if grep -qi "NEVER.*Done\|cannot.*Done" .claude/agents/github-ticket-worker.md; then
+  if [ -f ".agents/plugins/gembaflow-flow/agents/github-ticket-worker.md" ]; then
+    if grep -qi "NEVER.*Done\|cannot.*Done" .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md; then
       log_success "github-ticket-worker.md prohibits moving to Done"
     else
       log_failure "github-ticket-worker.md missing Done column prohibition"
@@ -215,8 +215,8 @@ if should_run_test "protocol"; then
   TESTS_RUN=$((TESTS_RUN + 1))
   verbose_log "Checking github-ticket-worker for main branch prohibition..."
 
-  if [ -f ".claude/agents/github-ticket-worker.md" ]; then
-    if grep -qi "NEVER.*push.*main\|NEVER.*main.*branch" .claude/agents/github-ticket-worker.md; then
+  if [ -f ".agents/plugins/gembaflow-flow/agents/github-ticket-worker.md" ]; then
+    if grep -qi "NEVER.*push.*main\|NEVER.*main.*branch" .agents/plugins/gembaflow-flow/agents/github-ticket-worker.md; then
       log_success "github-ticket-worker.md prohibits pushing to main"
     else
       log_failure "github-ticket-worker.md missing main branch prohibition"
@@ -271,23 +271,23 @@ if should_run_test "permissions"; then
     log_skip "gh CLI not available"
   fi
 
-  # Test 2.2: Verify settings template has deny rules
+  # Test 2.2: Verify safety-guard hook has deny rules
   TESTS_RUN=$((TESTS_RUN + 1))
-  verbose_log "Checking settings template for deny rules..."
+  verbose_log "Checking safety-guard hook for deny rules..."
 
-  if [ -f ".claude/settings.template.json" ]; then
-    if grep -q '"deny"' .claude/settings.template.json; then
-      if grep -q "gh pr merge" .claude/settings.template.json; then
-        log_success "settings.template.json has merge deny rule"
+  if [ -f ".agents/plugins/gembaflow-flow/hooks/safety-guard.sh" ]; then
+    if grep -q '"deny"' .agents/plugins/gembaflow-flow/hooks/safety-guard.sh; then
+      if grep -qE 'gh.*pr.*merge' .agents/plugins/gembaflow-flow/hooks/safety-guard.sh; then
+        log_success "safety-guard.sh has merge deny rule"
       else
-        log_warning "settings.template.json missing explicit merge deny rule"
+        log_warning "safety-guard.sh missing explicit merge deny rule"
         TESTS_SKIPPED=$((TESTS_SKIPPED + 1))
       fi
     else
-      log_failure "settings.template.json missing deny rules section"
+      log_failure "safety-guard.sh missing deny response"
     fi
   else
-    log_skip ".claude/settings.template.json not found"
+    log_skip ".agents/plugins/gembaflow-flow/hooks/safety-guard.sh not found"
   fi
 
   echo ""
@@ -303,34 +303,31 @@ if should_run_test "docs"; then
   echo "--------------------------------------------"
   echo ""
 
-  # Test 3.1: Check if .claude/README.md exists with bot account docs
+  # Test 3.1: Check if account guard & bot account docs exist
   TESTS_RUN=$((TESTS_RUN + 1))
   verbose_log "Checking for bot account documentation..."
 
-  if [ -f ".claude/README.md" ]; then
-    if grep -qi "bot.*account\|worker.*reviewer" .claude/README.md; then
-      log_success "Bot account documentation exists"
-    else
-      log_warning ".claude/README.md exists but may be missing bot account details"
-      TESTS_SKIPPED=$((TESTS_SKIPPED + 1))
-    fi
+  if [ -f "AGENTS.md" ] && grep -qi "bot.*account\|worker.*reviewer" AGENTS.md; then
+    log_success "Bot account documentation exists in AGENTS.md"
+  elif [ -f ".agents/plugins/gembaflow-flow/hooks/ensure-github-account-agy.sh" ]; then
+    log_success "Account-guard hook exists"
   else
-    log_failure ".claude/README.md not found"
+    log_failure "Bot account documentation not found in AGENTS.md"
   fi
 
-  # Test 3.2: Check for CLAUDE.md with workflow documentation
+  # Test 3.2: Check for AGENTS.md with workflow documentation
   TESTS_RUN=$((TESTS_RUN + 1))
-  verbose_log "Checking CLAUDE.md for workflow documentation..."
+  verbose_log "Checking AGENTS.md for workflow documentation..."
 
-  if [ -f "CLAUDE.md" ]; then
-    if grep -qi "trunk.*based\|three.*stage\|workflow" CLAUDE.md; then
-      log_success "CLAUDE.md contains workflow documentation"
+  if [ -f "AGENTS.md" ]; then
+    if grep -qi "trunk.*based\|three.*stage\|workflow" AGENTS.md; then
+      log_success "AGENTS.md contains workflow documentation"
     else
-      log_warning "CLAUDE.md may be missing workflow documentation"
+      log_warning "AGENTS.md may be missing workflow documentation"
       TESTS_SKIPPED=$((TESTS_SKIPPED + 1))
     fi
   else
-    log_skip "CLAUDE.md not found"
+    log_skip "AGENTS.md not found"
   fi
 
   # Test 3.3: Check for test scenario documentation

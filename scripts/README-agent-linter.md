@@ -205,4 +205,4 @@ Run with verbose mode to see what's being checked:
 
 - [Agent Restriction Tests](../docs/testing/agent-restriction-tests.md)
 - [Agent Action Logging](../docs/AGENT-ACTION-LOGGING.md)
-- [Bot Account Setup](../.claude/README.md)
+- [Project Rules & Bot Setup](../AGENTS.md)

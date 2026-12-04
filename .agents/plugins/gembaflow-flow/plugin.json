@@ -1,0 +1,12 @@
+{
+  "name": "gembaflow-flow",
+  "displayName": "Gemba Flow (Beads + Antigravity)",
+  "version": "2.0.0",
+  "description": "Antigravity-native Gemba Flow + Beads workflow: 16 specialized subagents (epic-branch + trunk delivery + 4 UI specialists), 43 slash-invocable skills & commands (including deterministic run_workflow drivers for /drain and /swarm-variants, /mockup UI exploration, and browser visual preview checks in /validate-epic), and 4 standalone hooks.",
+  "suggestedPrompts": [
+    "Run /bootstrap to set up product, architecture, agents, and beads",
+    "Explain the next ready bead with /explain-bead",
+    "Deliver a bead end-to-end with /deliver",
+    "Run /doctor to check local and remote repo health"
+  ]
+}

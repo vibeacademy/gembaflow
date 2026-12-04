@@ -10,7 +10,7 @@ name: Drain Merge Bridge
 # See:
 #   - ADR-007 in docs/TECHNICAL-ARCHITECTURE.md     — architectural rationale
 #   - docs/agent-merge-gate.md §"Drain merge bridge" — operational guide
-#   - .claude/commands/drain.md step 7              — how the skill invokes this
+#   - .agents/plugins/gembaflow-flow/skills/drain/SKILL.md — how the skill invokes this
 #
 # Schema of the repository_dispatch payload:
 #   {

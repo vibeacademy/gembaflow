@@ -109,10 +109,10 @@ jobs:
             ### Action Required
 
             1. Review the failed tests above
-            2. Check agent policy files in \`.claude/agents/\`
+            2. Check agent policy files in \`.agents/plugins/gembaflow-flow/agents/\`
             3. Verify NON-NEGOTIABLE PROTOCOL blocks are intact
             4. Check branch protection rules
-            5. Review settings.template.json deny rules
+            5. Review \`.agents/plugins/gembaflow-flow/hooks/safety-guard.sh\` deny rules
 
             ### Investigation Steps
 

@@ -242,7 +242,7 @@ When in doubt, agents:
 Work items are beads (`bd`); GitHub Projects is retired. The canonical
 board-model mapping — how Icebox / Backlog / Ready / In Progress /
 In Review / Done translate into bead states, labels, and commands —
-lives in CLAUDE.md § "Work-Item Tracking (Beads)"; the label vocabulary
+lives in `AGENTS.md` § "Work-Item Tracking (Beads)"; the label vocabulary
 and branch/PR conventions live in `docs/BEADS-CONVENTIONS.md`. Reference
 them there; do not duplicate them.
 
@@ -362,25 +362,25 @@ A ticket is done when:
 
 | Document | Purpose |
 |----------|---------|
-| `CLAUDE.md` | Project instructions for Claude Code |
-| `.claude/settings.json` | Permission settings and MCP config |
+| `AGENTS.md` | Project instructions & workspace rules |
+| `.agents/plugins/gembaflow-flow/hooks.json` | Antigravity lifecycle hooks and safety gates |
 
 ### Agent Policies
 
 | Document | Purpose |
 |----------|---------|
-| `.claude/agents/github-ticket-worker.md` | Worker agent policy |
-| `.claude/agents/pr-reviewer.md` | Reviewer agent policy |
-| `.claude/agents/agile-backlog-prioritizer.md` | Prioritizer policy |
+| `.agents/plugins/gembaflow-flow/agents/github-ticket-worker.md` | Worker agent policy |
+| `.agents/plugins/gembaflow-flow/agents/pr-reviewer.md` | Reviewer agent policy |
+| `.agents/plugins/gembaflow-flow/agents/agile-backlog-prioritizer.md` | Prioritizer policy |
 
-### Commands
+### Skills
 
 | Document | Purpose |
 |----------|---------|
-| `.claude/commands/work-ticket.md` | Work ticket command |
-| `.claude/commands/review-pr.md` | Review PR command |
-| `.claude/commands/review-to-tickets.md` | Convert review Suggestions into backlog beads |
-| `.claude/commands/groom-backlog.md` | Groom backlog command |
+| `.agents/plugins/gembaflow-flow/skills/work-ticket/SKILL.md` | Work ticket skill |
+| `.agents/plugins/gembaflow-flow/skills/review-pr/SKILL.md` | Review PR skill |
+| `.agents/plugins/gembaflow-flow/skills/review-to-tickets/SKILL.md` | Convert review Suggestions into backlog beads |
+| `.agents/plugins/gembaflow-flow/skills/groom-backlog/SKILL.md` | Groom backlog skill |
 
 ### Product Documentation
 
@@ -402,7 +402,7 @@ A ticket is done when:
 
 | Document | Purpose |
 |----------|---------|
-| `.claude/README.md` | Bot account setup |
+| `AGENTS.md` | Bot account setup & workflow rules |
 | `scripts/verify-bot-permissions.sh` | Permission verification |
 
 ---
@@ -789,4 +789,4 @@ For questions or issues, consult:
 - This document for workflow guidance
 - `docs/MAINTENANCE.md` for operational procedures
 - `docs/testing/agent-restriction-tests.md` for verification
-- `.claude/README.md` for bot setup
+- `AGENTS.md` and `.agents/plugins/gembaflow-flow/rules/AGENTS.md` for bot setup

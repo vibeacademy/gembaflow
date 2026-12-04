@@ -5,7 +5,7 @@
 
 set -e
 
-AGENTS_DIR=".claude/agents"
+AGENTS_DIR=".agents/plugins/gembaflow-flow/agents"
 ERRORS=0
 
 echo "Validating agent policies..."

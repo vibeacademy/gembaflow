@@ -10,13 +10,9 @@ Thumbs.db
 .vscode/
 *.sublime-*
 
-# Claude Code local settings (contains user-specific permissions)
-.claude/settings.local.json
-
-# Personal main-session mode override (gitignored on purpose; team-shared
-# selection lives in .claude/settings.json "assistantMode"). See
-# .claude/modes/README.md.
-.claude/mode.local
+# Local environment and agent overrides
+.agents/mode.local
+.gembaflow-meta/.bootstrap-status
 
 # Per-fork bootstrap config — consumed by substitute-config-placeholders.sh.
 # Keep .gembaflow-config.example.json (template) committed; gitignore the
@@ -66,7 +62,7 @@ logs/
 .agile-flow-version
 
 # Board projections — read-only HTML regenerated from bd (beads) state by
-# .claude/hooks/render-boards-on-bd.sh; never committed, never hand-edited.
+# .agents/plugins/gembaflow-flow/hooks/render-boards-on-bd-agy.sh; never committed, never hand-edited.
 # Note: .gembaflow-boards.config.json (repo root) IS committed — only the
 # generated output directory is ignored.
 .gembaflow-boards/
