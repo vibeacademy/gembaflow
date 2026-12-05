@@ -769,9 +769,9 @@ phase1_product() {
     fi
 
     echo ""
-    print_info "Starting Claude Code with /bootstrap-product command..."
+    print_info "Run /bootstrap-product in Antigravity..."
     echo ""
-    echo -e "${CYAN}In Claude Code, run:${NC}"
+    echo -e "${CYAN}In Antigravity chat, run:${NC}"
     echo -e "${GREEN}  /bootstrap-product${NC}"
     echo ""
     echo "Follow the prompts to define your product."
@@ -782,6 +782,11 @@ phase1_product() {
     if [ -f "docs/PRODUCT-REQUIREMENTS.md" ] && [ -f "docs/PRODUCT-ROADMAP.md" ]; then
         mark_phase_complete "phase1"
         print_success "Phase 1 complete! PRD and Roadmap created."
+        echo ""
+        echo -e "${CYAN}Optional visual mockup gate (recommended before architecture):${NC}"
+        echo "  In Antigravity chat, run ${GREEN}/mockup${NC} to generate and react to"
+        echo "  docs/mockups/index.html before starting Phase 2 (/bootstrap-architecture)."
+        echo ""
     else
         print_error "PRD or Roadmap not found. Please complete Phase 1."
         return 1
@@ -822,12 +827,12 @@ phase2_architecture() {
     fi
 
     echo ""
-    print_info "Starting Claude Code with /bootstrap-architecture command..."
+    print_info "Run /bootstrap-architecture in Antigravity..."
     echo ""
-    echo -e "${CYAN}In Claude Code, run:${NC}"
+    echo -e "${CYAN}In Antigravity chat, run:${NC}"
     echo -e "${GREEN}  /bootstrap-architecture${NC}"
     echo ""
-    echo "Follow the prompts to define your architecture."
+    echo "The architect will read docs/PRODUCT-REQUIREMENTS.md (and docs/mockups/mockup.meta.yaml if generated)."
     echo ""
 
     read -p "Press Enter when Phase 2 is complete..."
@@ -863,9 +868,9 @@ phase3_agents() {
     echo "This makes agents give project-specific guidance instead of generic advice."
     echo ""
 
-    print_info "Starting Claude Code with /bootstrap-agents command..."
+    print_info "Run /bootstrap-agents in Antigravity..."
     echo ""
-    echo -e "${CYAN}In Claude Code, run:${NC}"
+    echo -e "${CYAN}In Antigravity chat, run:${NC}"
     echo -e "${GREEN}  /bootstrap-agents${NC}"
     echo ""
     echo "The agents will be updated with your project context."
@@ -898,9 +903,9 @@ phase4_workflow() {
     echo "  - Verifying readiness (bd ready is computed, never curated)"
     echo ""
 
-    print_info "Starting Claude Code with /bootstrap-workflow command..."
+    print_info "Run /bootstrap-workflow in Antigravity..."
     echo ""
-    echo -e "${CYAN}In Claude Code, run:${NC}"
+    echo -e "${CYAN}In Antigravity chat, run:${NC}"
     echo -e "${GREEN}  /bootstrap-workflow${NC}"
     echo ""
     echo "Follow the prompts to activate your workflow."

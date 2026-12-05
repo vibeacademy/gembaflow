@@ -128,12 +128,16 @@ to customers or investors.
 - History: this directory is tracked by git — use git for versions
 ```
 
-### 7. Hand off
+### 7. Hand off & Reaction Gate
 
-Print: the path to open (`open docs/mockups/index.html`), a one-line recap
-of the signals written to the YAML, and the next step
-(`/bootstrap-architecture` reads the sidecar when upstream wiring ships; in
-this fork, mention the mockup explicitly when re-running architecture).
+Print the path to open (`open docs/mockups/index.html`) and a one-line recap
+of the signals written to `docs/mockups/mockup.meta.yaml`.
+
+**Pause for operator reaction before advancing:** Ask the operator to view the
+mockup and react — what feels right, what is missing, or what should change.
+Offer to iterate with `/mockup --regenerate` as many times as needed. Once they
+approve moving on, hand off cleanly to `/bootstrap-architecture` (which reads
+`docs/mockups/mockup.meta.yaml` alongside the PRD).
 
 ## Iteration model
 

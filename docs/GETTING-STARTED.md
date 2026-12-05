@@ -133,10 +133,7 @@ The AI asks you about your product -- what problem it solves, who your
 users are, and what features you need.
 
 ```bash
-# Open the AI assistant
-claude
-
-# Then type this command inside Claude Code
+# In Antigravity chat, run:
 /bootstrap-product
 ```
 
@@ -148,13 +145,28 @@ Answer the questions. When it finishes, it creates two files:
 **You should see:** Both files appear in your `docs/` folder. Open them
 to verify they match what you described.
 
-### Phase 2: Define Your Technical Architecture
+### Optional Gate: React to a Visual Mockup (`/mockup`)
 
-The AI reads what you described in Phase 1 and helps pick the right
-technology.
+Before defining your technical architecture, you can generate and react to a
+throwaway visual mockup grounded in your PRD:
 
 ```bash
-# Inside Claude Code
+# Optional — in Antigravity chat, run:
+/mockup
+```
+
+Open `docs/mockups/index.html` in your browser, react to the layout and
+product signals, and iterate until it feels right before proceeding to
+architecture (`/bootstrap-architecture` reads `docs/mockups/mockup.meta.yaml`
+automatically).
+
+### Phase 2: Define Your Technical Architecture
+
+The AI reads what you described in Phase 1 (and `docs/mockups/mockup.meta.yaml`,
+if generated) and helps pick the right technology.
+
+```bash
+# In Antigravity chat, run:
 /bootstrap-architecture
 ```
 
@@ -166,7 +178,7 @@ The AI updates its own configuration files so the agents understand your
 specific project.
 
 ```bash
-# Inside Claude Code
+# In Antigravity chat, run:
 /bootstrap-agents
 ```
 
@@ -175,11 +187,10 @@ agents now know about your tech stack and project details.
 
 ### Phase 4: Set Up Your Project Board
 
-The AI creates your GitHub project board and populates it with your first
-set of tasks (called "tickets").
+The AI initializes your beads tracker and workflow controls.
 
 ```bash
-# Inside Claude Code
+# In Antigravity chat, run:
 /bootstrap-workflow
 ```
 

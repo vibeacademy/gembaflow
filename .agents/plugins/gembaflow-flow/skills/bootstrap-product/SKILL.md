@@ -426,8 +426,11 @@ If yes, I will:
 
 After completing this questionnaire:
 1. Review the generated PRD and Roadmap
-2. Run `/bootstrap-architecture` for Phase 2 (Technical Architecture)
-3. The System Architect will reference your PRD for technical decisions
+2. **(Recommended optional gate)** Run `/mockup` to generate and react to a
+   throwaway visual mockup before locking in technical architecture decisions
+3. Or, if your project has no UI (e.g., CLI/API-only) or you prefer to skip
+   visual iteration, proceed straight to `/bootstrap-architecture` for Phase 2
+   (Technical Architecture)
 
 ### Output Format
 
@@ -444,5 +447,5 @@ Report each phase with a Progress Line, then end with a Result Block:
 **Result:** Product definition complete
 Documents: docs/PRODUCT-REQUIREMENTS.md, docs/PRODUCT-ROADMAP.md
 Features defined: 8 (3 MVP, 5 future)
-Next: /bootstrap-architecture
+Next: /mockup (recommended optional gate) or /bootstrap-architecture
 ```
