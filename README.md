@@ -3,7 +3,7 @@
 
 [![License: BSL 1.1](https://img.shields.io/badge/License-BSL_1.1-blue.svg)](LICENSE) [![Version](https://img.shields.io/badge/version-0.1.0-green.svg)](.gembaflow-version) [![Use this template](https://img.shields.io/badge/Use_this-template-2ea44f)](https://github.com/vibeacademy/gembaflow/generate)
 
-A Claude Code project template that bootstraps a complete agile development workflow with specialized AI agents.
+An Antigravity project template that bootstraps a complete agile development workflow with specialized AI agents.
 
 ## Why This Exists
 
@@ -40,11 +40,11 @@ The fastest path from zero to a working agent team — no local installs,
 works from any browser:
 
 1. **Use This Template** — click the badge above and create your repo.
-2. **Open a Codespace** — Code → Codespaces → Create. Tools, Claude
-   Code, and the beads tracker arrive preinstalled.
-3. **Type `/bootstrap` in the Claude Code Sidebar** — answer the
-   questionnaire; you end with a PRD, architecture, specialized agents,
-   and a Ready queue.
+2. **Open a Codespace** (or open locally in Antigravity) — tools, Antigravity
+   plugin config, and the beads tracker arrive ready to use.
+3. **Run `/bootstrap` in Antigravity** — answer the questionnaire (with an
+   optional `/mockup` reaction gate before architecture); you end with a PRD,
+   architecture, specialized agents, and a Ready queue.
 
 **[Read the full Quickstart →](./docs/QUICKSTART.md)**
 
@@ -91,6 +91,11 @@ Phase 1: Product Definition
     |
     | Creates: PRODUCT-REQUIREMENTS.md
     | Unlocks: Product context for all agents
+    v
+Optional Gate: Visual Mockup (/mockup)
+    |
+    | Creates: docs/mockups/index.html + mockup.meta.yaml
+    | Human reacts before architecture decisions lock in
     v
 Phase 2: Technical Architecture
     |

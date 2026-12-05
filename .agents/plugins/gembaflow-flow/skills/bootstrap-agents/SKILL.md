@@ -88,10 +88,14 @@ The specialization agent will:
    When invoked without `--variant` or with `--variant product`: skip step 0 entirely and proceed to step 1.
 
 1. **Read Source Documents**
-   - docs/PRODUCT-REQUIREMENTS.md
-   - docs/PRODUCT-ROADMAP.md
-   - docs/TECHNICAL-ARCHITECTURE.md
-   - AGENTS.md
+   - `docs/PRODUCT-REQUIREMENTS.md`
+   - `docs/PRODUCT-ROADMAP.md`
+   - `docs/mockups/mockup.meta.yaml` (if present — use `a11y_target`, `i18n`,
+     `data_viz`, and `compliance_ui` signals to guide specialization of the UI
+     specialist agents: `a11y-engineer`, `i18n-engineer`, `data-viz-engineer`,
+     `compliance-engineer`)
+   - `docs/TECHNICAL-ARCHITECTURE.md`
+   - `AGENTS.md`
 
 2. **Extract Key Context**
    - Technology stack

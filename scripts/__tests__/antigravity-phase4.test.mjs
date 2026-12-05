@@ -137,6 +137,36 @@ describe("Antigravity Phase 4 workflows, UI specialists, & skill upgrades", () =
       }
     });
 
+    it("bootstrap orchestrates optional /mockup reaction gate between product and architecture", () => {
+      const bootstrapSkill = readFileSync(
+        resolve(PLUGIN_ROOT, "skills/bootstrap/SKILL.md"),
+        "utf8",
+      );
+      expect(bootstrapSkill).toContain("Step 2b");
+      expect(bootstrapSkill).toContain("ask_question");
+      expect(bootstrapSkill).toContain("mockup:complete");
+      expect(bootstrapSkill).toContain("mockup:skipped");
+      expect(bootstrapSkill).toContain("STOP and wait for the operator's reaction");
+
+      const productSkill = readFileSync(
+        resolve(PLUGIN_ROOT, "skills/bootstrap-product/SKILL.md"),
+        "utf8",
+      );
+      expect(productSkill).toContain("/mockup (recommended optional gate) or /bootstrap-architecture");
+
+      const archSkill = readFileSync(
+        resolve(PLUGIN_ROOT, "skills/bootstrap-architecture/SKILL.md"),
+        "utf8",
+      );
+      expect(archSkill).toContain("docs/mockups/mockup.meta.yaml");
+
+      const agentsSkill = readFileSync(
+        resolve(PLUGIN_ROOT, "skills/bootstrap-agents/SKILL.md"),
+        "utf8",
+      );
+      expect(agentsSkill).toContain("docs/mockups/mockup.meta.yaml");
+    });
+
     it("pyproject.toml excludes Antigravity workflows from ruff", () => {
       const toml = readFileSync(resolve(REPO_ROOT, "pyproject.toml"), "utf8");
       expect(toml).toContain(".agents/plugins/**/workflows");

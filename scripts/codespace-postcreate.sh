@@ -142,7 +142,7 @@ fi
     echo "Your Codespace is ready. **Next step:**"
     echo ""
     echo "1. Open this workspace in Antigravity (or your IDE agent)."
-    echo "2. Run \`/bootstrap\` to walk through product → architecture → agent specialization → workflow activation."
+    echo "2. Run \`/bootstrap\` to walk through product → optional mockup → architecture → agent specialization → workflow activation."
     echo ""
     echo "After \`/bootstrap\`, you'll have a populated PRD, roadmap, technical architecture, specialized agents, and a Ready column."
     echo ""

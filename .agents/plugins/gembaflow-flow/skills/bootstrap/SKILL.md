@@ -1,25 +1,25 @@
 ---
 name: bootstrap
-description: "Orchestrate the 5-phase bootstrap (env \u2192 product \u2192 architecture \u2192 agents \u2192 workflow) end-to-end without terminal context-switching"
+description: "Orchestrate the bootstrap flow (env → product → optional mockup → architecture → agents → workflow) end-to-end"
 ---
 
 ## Bootstrap Orchestrator
 
-Run the per-phase `/bootstrap-product`, `/bootstrap-architecture`,
-`/bootstrap-agents`, and `/bootstrap-workflow` slash commands in sequence,
-skipping phases that are already complete. Replaces the `bootstrap.sh`
-"press Enter when Phase N is complete" terminal+Claude-Code two-pane dance
-for the Codespace happy path; the terminal entrypoint remains available
-for operators who prefer it.
+Run the per-phase `/bootstrap-product`, optional `/mockup` reaction gate,
+`/bootstrap-architecture`, `/bootstrap-agents`, and `/bootstrap-workflow`
+slash commands in sequence, skipping phases that are already complete. Replaces
+the `bootstrap.sh` "press Enter when Phase N is complete" terminal+IDE two-pane
+dance for the happy path; the terminal entrypoint remains available for
+operators who prefer it.
 
 ## Audience and trigger model
 
 The reader is a brand-new fork operator (often a workshop participant) who
-has just opened a Codespace on a fresh fork. The Codespace's
-`scripts/codespace-postcreate.sh` has already handled phase 0 (env setup):
-git identity is set, `.gembaflow-version` is stamped, `.mcp.json` is
-written, `.gembaflow-config.json` carries `solo_mode: true`. The operator
-opens the Claude Code sidebar and types `/bootstrap`.
+has just opened a Codespace or local workspace on a fresh fork. When using
+Codespaces, `scripts/codespace-postcreate.sh` has already handled phase 0
+(env setup): git identity is set, `.gembaflow-version` is stamped, `.mcp.json`
+is written, and `.gembaflow-config.json` carries `solo_mode: true`. The
+operator opens Antigravity and types `/bootstrap`.
 
 ## Idempotency contract
 
@@ -149,7 +149,54 @@ On per-phase failure, STOP with a single summary message:
 - Failing phase: 1 (Product Definition)
 - Error: `<the failure surface from /bootstrap-product>`
 - Recommended fix: `<actionable next step>`
-Do not silently continue to phase 2.
+Do not silently continue to the optional mockup gate or phase 2.
+
+### Step 2b — Optional Visual Mockup & Reaction Gate
+
+Between Product Definition (Phase 1) and Technical Architecture (Phase 2),
+guide the operator through the optional `/mockup` reaction gate **before**
+locking in technical architecture. Never jump straight from Phase 1 into
+`/bootstrap-architecture`.
+
+1. **Idempotency / skip-check (unless `--force`):**
+   - If `grep -q "^mockup:complete$" .gembaflow-meta/.bootstrap-status` exits 0
+     AND `docs/mockups/mockup.meta.yaml` exists: print
+     `→ Mockup gate already complete; skipping /mockup.` and proceed to Step 3.
+   - If `grep -q "^mockup:skipped$" .gembaflow-meta/.bootstrap-status` exits 0:
+     print `→ Mockup gate previously skipped; continuing to /bootstrap-architecture.`
+     and proceed to Step 3.
+
+2. **Present the explicit choice before Phase 2:**
+   Ask the operator using `ask_question` (or a numbered prompt where
+   `ask_question` is unavailable):
+
+   - Question: *"Before defining technical architecture, would you like to generate and react to a throwaway visual mockup from your PRD (`/mockup`)?"*
+   - Options when `workshop.enabled` is not `true`:
+     1. `(Recommended) Generate mockup and react to it first`
+     2. `Skip mockup and go straight to technical architecture`
+   - Options when `workshop.enabled` is `true`: put `(Recommended) Skip mockup and go straight to technical architecture` first, with `Generate mockup and react to it first` as the second option (workshops compress iteration zero, while still letting attendees opt in).
+
+3. **If the operator chooses to generate a mockup:**
+   - Invoke `/mockup` to generate `docs/mockups/index.html`,
+     `docs/mockups/mockup.meta.yaml`, and `docs/mockups/README.md`.
+   - On failure, STOP with the Step 2 failure summary (`Failing phase: Mockup Gate`),
+     or offer to skip explicitly — never advance silently.
+   - **Mandatory reaction pause:** Print `open docs/mockups/index.html` and a
+     concise recap of the design signals written to `docs/mockups/mockup.meta.yaml`,
+     then **STOP and wait for the operator's reaction**. Ask what feels right,
+     what is missing, or what should change before architecture begins. If they
+     want adjustments, iterate via `/mockup --regenerate` (applying their
+     feedback) until they explicitly approve moving on to `/bootstrap-architecture`.
+   - Once the operator confirms moving on, append `mockup:complete` to
+     `.gembaflow-meta/.bootstrap-status` (creating `.gembaflow-meta/` if needed)
+     and pass `docs/mockups/mockup.meta.yaml` plus their reaction notes as input
+     to Step 3.
+
+4. **If the operator chooses to skip:**
+   - Append `mockup:skipped` to `.gembaflow-meta/.bootstrap-status` (creating
+     `.gembaflow-meta/` if needed).
+   - Print `→ Mockup gate skipped by operator; continuing to /bootstrap-architecture.`
+   - Proceed to Step 3.
 
 ### Step 3 — Phase 2 (Technical Architecture)
 
@@ -213,6 +260,7 @@ Print a single closing block:
 ✓ Bootstrap complete.
 
   Mode: <solo|multi-bot>[, workshop (<cohort>)]
+  Mockup: <docs/mockups/index.html | skipped>
   Marker: .gembaflow-bootstrap-complete <pushed to main|pushed to fallback branch gembaflow/bootstrap-marker|committed — push pending>
   Tracker: beads (bd), prefix <prefix from bd config / init-beads>
   Ready (top 3 from bd ready --json --limit 0):
@@ -224,7 +272,7 @@ Print a single closing block:
 ```
 
 If `bd ready` surfaces fewer than 3 beads, list however many exist (or
-"_Nothing is ready — run /groom-backlog to complete DoR and unblock work._").
+"*Nothing is ready — run /groom-backlog to complete DoR and unblock work.*").
 
 ## Critical Rules
 
@@ -240,6 +288,10 @@ If `bd ready` surfaces fewer than 3 beads, list however many exist (or
    answers they already gave.
 4. **Always redact tokens in `gh auth status` output.** The redactor is
    one `sed` line; the cost of forgetting it is a workshop-demo token leak.
+5. **Never jump directly from Phase 1 to Phase 2 without the mockup gate.**
+   Always present the optional `/mockup` choice (unless `mockup:complete` or
+   `mockup:skipped` is already recorded without `--force`), and if generated,
+   wait for the operator's reaction before starting `/bootstrap-architecture`.
 
 ## Output format
 
@@ -248,6 +300,7 @@ Progress lines while running:
 ```
 → Preflight ok (mode: solo, account: jdoe)
 → Phase 1 already complete; skipping /bootstrap-product
+→ Mockup gate generated docs/mockups/index.html; operator approved
 → Phase 2 running /bootstrap-architecture …
 → Phase 2 complete; marked
 → Phase 3 running /bootstrap-agents …
@@ -268,9 +321,10 @@ End with the closing summary from Step 6.
 
 ## Related commands
 
-- [`/bootstrap-product`](bootstrap-product.md) — phase 1, invoked from step 2
-- [`/bootstrap-architecture`](bootstrap-architecture.md) — phase 2, step 3
-- [`/bootstrap-agents`](bootstrap-agents.md) — phase 3, step 4
-- [`/bootstrap-workflow`](bootstrap-workflow.md) — phase 4, step 5
-- [`/groom-backlog`](groom-backlog.md) — populate Ready after `/bootstrap`
-- [`/work-ticket`](work-ticket.md) — pick up the top Ready ticket after grooming
+- [`/bootstrap-product`](../bootstrap-product/SKILL.md) — phase 1, invoked from step 2
+- [`/mockup`](../mockup/SKILL.md) — optional visual mockup & reaction gate, step 2b
+- [`/bootstrap-architecture`](../bootstrap-architecture/SKILL.md) — phase 2, step 3
+- [`/bootstrap-agents`](../bootstrap-agents/SKILL.md) — phase 3, step 4
+- [`/bootstrap-workflow`](../bootstrap-workflow/SKILL.md) — phase 4, step 5
+- [`/groom-backlog`](../groom-backlog/SKILL.md) — populate Ready after `/bootstrap`
+- [`/work-ticket`](../work-ticket/SKILL.md) — pick up the top Ready ticket after grooming

@@ -48,6 +48,23 @@ If `workshop.enabled` is `false`, the field is absent, or the block is
 absent entirely, ignore this section — the full process below runs
 unchanged.
 
+### Optional Mockup Pre-Check & Context
+
+Before starting architecture questions:
+
+- If `docs/mockups/mockup.meta.yaml` exists: read it (and the metadata comments
+  in `docs/mockups/index.html`) alongside `docs/PRODUCT-REQUIREMENTS.md`.
+  Incorporate its visual/structural signals (`archetype`, `components`,
+  `navigation`, `information_density`, `a11y_target`, `i18n`, `state_needs`,
+  `data_viz`, `compliance_ui`, `architect_notes`) and any operator reaction notes
+  into technology selection, system design, and ADRs.
+- If `docs/mockups/mockup.meta.yaml` does NOT exist, `mockup:skipped` is NOT in
+  `.gembaflow-meta/.bootstrap-status`, and `workshop.enabled` is not `true`:
+  ask once (using `ask_question` when available) whether the operator wants to
+  pause and run `/mockup` first to react to a visual mockup or proceed straight
+  into architecture (append `mockup:skipped` to `.gembaflow-meta/.bootstrap-status`
+  if they choose to continue).
+
 ### 0. Platform Selection
 
 Before diving into architecture, ask the user about their deployment platform:
@@ -202,9 +219,10 @@ Reference the Next.js implementation (`app/api/error-events/route.ts` and
 `app/api/error-events/parse.ts`) or the archived Python implementation
 (`starters/fastapi/app/error_receiver.py`) for exact behavior.
 
-### 1. PRD Analysis
-The architect first analyzes your Product Requirements:
+### 1. PRD & Mockup Analysis
+The architect analyzes your Product Requirements alongside `docs/mockups/mockup.meta.yaml` (if generated):
 - What features need to be built?
+- What UI patterns, accessibility (`a11y_target`), i18n, real-time (`state_needs`), data-viz, or compliance requirements emerged from the mockup?
 - What scale do we need to support?
 - What are the technical constraints?
 - What integrations are required?
@@ -441,7 +459,7 @@ This prevents ESLint from attempting to parse Python virtualenv files.
 Report each phase with a Progress Line, then end with a Result Block:
 
 ```
-→ Read PRODUCT-REQUIREMENTS.md
+→ Read PRODUCT-REQUIREMENTS.md (and mockup.meta.yaml, if present)
 → Selected platform: Render
 → Defined tech stack and data models
 → Generated TECHNICAL-ARCHITECTURE.md
