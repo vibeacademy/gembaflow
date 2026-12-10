@@ -85,6 +85,84 @@ normalize_rel_path() {
   printf '%s\n' "$path"
 }
 
+UPSTREAM_PLUGIN_DIR=".agents/plugins/gembaflow-flow"
+LOCAL_PLUGIN_DIR="$UPSTREAM_PLUGIN_DIR"
+
+map_local_to_upstream_path() {
+  local path
+  path="$(normalize_rel_path "$1")"
+  if [ "$LOCAL_PLUGIN_DIR" != "$UPSTREAM_PLUGIN_DIR" ]; then
+    if [ "$path" = "$LOCAL_PLUGIN_DIR" ]; then
+      printf '%s\n' "$UPSTREAM_PLUGIN_DIR"
+      return 0
+    fi
+    if [[ "$path" == "$LOCAL_PLUGIN_DIR/"* ]]; then
+      printf '%s\n' "$UPSTREAM_PLUGIN_DIR/${path#"$LOCAL_PLUGIN_DIR/"}"
+      return 0
+    fi
+  fi
+  printf '%s\n' "$path"
+}
+
+map_upstream_to_local_path() {
+  local path
+  path="$(normalize_rel_path "$1")"
+  if [ "$LOCAL_PLUGIN_DIR" != "$UPSTREAM_PLUGIN_DIR" ]; then
+    if [ "$path" = "$UPSTREAM_PLUGIN_DIR" ]; then
+      printf '%s\n' "$LOCAL_PLUGIN_DIR"
+      return 0
+    fi
+    if [[ "$path" == "$UPSTREAM_PLUGIN_DIR/"* ]]; then
+      printf '%s\n' "$LOCAL_PLUGIN_DIR/${path#"$UPSTREAM_PLUGIN_DIR/"}"
+      return 0
+    fi
+  fi
+  printf '%s\n' "$path"
+}
+
+is_override_for_path() {
+  local path
+  path="$(normalize_rel_path "$1")"
+  if is_override "$path"; then
+    return 0
+  fi
+  local pat
+  for pat in "${OVERRIDE_PATTERNS[@]+"${OVERRIDE_PATTERNS[@]}"}"; do
+    if [[ "$pat" == */ ]] && [[ "$path" == "$pat"* || "${path}/" == "$pat" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+is_override_mapped() {
+  local local_path="$1"
+  local upstream_rel_path="${2:-}"
+  if is_override_for_path "$local_path"; then
+    return 0
+  fi
+  if [ -n "$upstream_rel_path" ] && [ "$upstream_rel_path" != "$local_path" ]; then
+    if is_override_for_path "$upstream_rel_path"; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
+is_within_sync_dirs() {
+  local target_path
+  target_path="$(normalize_rel_path "$1")"
+  local sync_entry mapped_sync
+  while IFS= read -r sync_entry; do
+    [ -z "$sync_entry" ] && continue
+    mapped_sync="$(map_upstream_to_local_path "$sync_entry")"
+    if [ "$target_path" = "$mapped_sync" ] || [[ "$target_path" == "$mapped_sync/"* ]]; then
+      return 0
+    fi
+  done <<< "$SYNC_DIRS"
+  return 1
+}
+
 is_runtime_protected() {
   local path="$1"
   local normalized_path
@@ -118,7 +196,7 @@ path_allowed_for_bootstrap_reentry() {
 
   while IFS= read -r sync_path; do
     [ -z "$sync_path" ] && continue
-    sync_path="$(normalize_rel_path "$sync_path")"
+    sync_path="$(map_upstream_to_local_path "$sync_path")"
     if [ "$normalized_path" = "$sync_path" ] || [[ "$normalized_path" == "$sync_path/"* ]]; then
       return 0
     fi
@@ -150,7 +228,7 @@ is_hybrid_agent_path() {
   local normalized_path
   normalized_path="$(normalize_rel_path "$path")"
   case "$normalized_path" in
-    .agents/plugins/gembaflow-flow/agents/*.md|.claude/agents/*.md)
+    "${LOCAL_PLUGIN_DIR}/agents/"*.md|.agents/plugins/gembaflow-flow/agents/*.md|.claude/agents/*.md)
       return 0
       ;;
   esac
@@ -279,6 +357,42 @@ dirs = json.load(open('$VERSION_FILE')).get('syncDirectories', [])
 print('\n'.join(dirs))
 ")
 
+LOCAL_PLUGIN_DIR=$(python3 - "$VERSION_FILE" "$UPSTREAM_PLUGIN_DIR" <<'PY'
+import json, sys
+
+version_file, default_dir = sys.argv[1], sys.argv[2]
+with open(version_file, "r") as f:
+    data = json.load(f)
+
+plugin_dir = (data.get("pluginDir") or "").strip()
+plugin_name = (data.get("pluginName") or "").strip()
+
+def validate_rel(path_val, label):
+    if path_val.startswith("/") or "\\" in path_val:
+        sys.stderr.write(f"ERROR: invalid {label} '{path_val}' in {version_file}: must be a safe relative path.\n")
+        sys.exit(1)
+    cleaned = path_val.strip("/")
+    if cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    parts = [p for p in cleaned.split("/") if p and p != "."]
+    if not parts or any(p == ".." for p in parts):
+        sys.stderr.write(f"ERROR: invalid {label} '{path_val}' in {version_file}: empty or path-traversal segments forbidden.\n")
+        sys.exit(1)
+    return "/".join(parts)
+
+if plugin_dir:
+    print(validate_rel(plugin_dir, "pluginDir"))
+elif plugin_name:
+    if "/" in plugin_name or "\\" in plugin_name or plugin_name in (".", "..") or ".." in plugin_name.split("/"):
+        sys.stderr.write(f"ERROR: invalid pluginName '{plugin_name}' in {version_file}: must be a single safe directory name.\n")
+        sys.exit(1)
+    print(f".agents/plugins/{plugin_name}")
+else:
+    print(default_dir)
+PY
+)
+LOCAL_PLUGIN_DIR="$(normalize_rel_path "$LOCAL_PLUGIN_DIR")"
+
 # Read optional `upstream` field from .gembaflow-version. Accepts either a
 # bare "owner/repo" string or a full GitHub URL; falls back to the hardcoded
 # UPSTREAM_REPO if the field is absent or empty. This lets downstream variant
@@ -306,6 +420,11 @@ fi
 
 echo "Local version : $LOCAL_VERSION"
 echo "Upstream repo : $UPSTREAM_REPO"
+if [ "$LOCAL_PLUGIN_DIR" != "$UPSTREAM_PLUGIN_DIR" ]; then
+  echo "Plugin dir    : $LOCAL_PLUGIN_DIR (mapped from $UPSTREAM_PLUGIN_DIR)"
+else
+  echo "Plugin dir    : $LOCAL_PLUGIN_DIR"
+fi
 echo "Sync targets  : $SYNC_DIRS"
 
 load_override_patterns "$OVERRIDES_FILE"
@@ -463,6 +582,8 @@ echo "Created rollback tag: $ROLLBACK_TAG (local-only)"
 # 7. Build change payload
 ###############################################################################
 FILES_CHANGED=()
+FILES_REMOVED=()
+DEPRECATIONS_LOG=()
 FILES_SKIPPED_OVERRIDE=()
 FILES_SKIPPED_RUNTIME=()
 HYBRID_AGENTS_UPDATED=()       # agents/*.md with markers, framework section merged
@@ -480,7 +601,8 @@ modes_summary_log() {
   local upstream_count
   upstream_count=$(find "$upstream_modes_dir" -maxdepth 1 -type f -name '*.md' | wc -l | tr -d ' ')
 
-  local local_modes_dir=".agents/plugins/gembaflow-flow/skills/mode/references"
+  local local_modes_dir="${LOCAL_PLUGIN_DIR}/skills/mode/references"
+  [ -d "$local_modes_dir" ] || local_modes_dir=".agents/plugins/gembaflow-flow/skills/mode/references"
   [ -d "$local_modes_dir" ] || local_modes_dir=".claude/modes"
 
   local fork_local=()
@@ -514,23 +636,27 @@ else
   while IFS= read -r sync_path; do
     [ -z "$sync_path" ] && continue
 
-    upstream_path="$EXTRACTED_DIR/$sync_path"
+    upstream_rel="$(map_local_to_upstream_path "$sync_path")"
+    local_base="$(map_upstream_to_local_path "$sync_path")"
+    upstream_path="$EXTRACTED_DIR/$upstream_rel"
 
     if [ ! -e "$upstream_path" ]; then
-      echo "SKIP: $sync_path not found in upstream release."
+      echo "SKIP: $upstream_rel not found in upstream release."
       continue
     fi
 
     if [ -d "$upstream_path" ]; then
       # Friendly log line for the mode registry (#406).
-      local_norm="$(normalize_rel_path "$sync_path")"
-      if [ "$local_norm" = ".agents/plugins/gembaflow-flow/skills/mode/references" ] || [ "$local_norm" = ".claude/modes" ]; then
+      if [ "$local_base" = "${LOCAL_PLUGIN_DIR}/skills/mode/references" ] || [ "$local_base" = ".agents/plugins/gembaflow-flow/skills/mode/references" ] || [ "$local_base" = ".claude/modes" ]; then
         modes_summary_log "$upstream_path"
+      elif [ "$local_base" = "$LOCAL_PLUGIN_DIR" ] && [ -d "$upstream_path/skills/mode/references" ]; then
+        modes_summary_log "$upstream_path/skills/mode/references"
       fi
       # Directory sync: iterate over each file in the upstream directory
       while IFS= read -r file; do
         rel_file="${file#"$upstream_path"/}"
-        local_file="$sync_path/$rel_file"
+        local_file="$local_base/$rel_file"
+        upstream_rel_file="$upstream_rel/$rel_file"
         normalized_local_file="$(normalize_rel_path "$local_file")"
         upstream_file="$file"
 
@@ -540,112 +666,242 @@ else
           continue
         fi
 
-        if is_override "$local_file"; then
-          echo "SKIP (override): $local_file"
-          FILES_SKIPPED_OVERRIDE+=("$local_file")
+        if is_override_mapped "$normalized_local_file" "$upstream_rel_file"; then
+          echo "SKIP (override): $normalized_local_file"
+          FILES_SKIPPED_OVERRIDE+=("$normalized_local_file")
           continue
         fi
-        if [ "$local_file" = "$RUNNING_SCRIPT_REL" ]; then
-          echo "SKIP: $local_file is the currently running script."
+        if [ "$normalized_local_file" = "$RUNNING_SCRIPT_REL" ]; then
+          echo "SKIP: $normalized_local_file is the currently running script."
           continue
         fi
 
         # Create parent directory if needed
-        mkdir -p "$(dirname "$local_file")"
+        mkdir -p "$(dirname "$normalized_local_file")"
 
-        if [ -f "$local_file" ]; then
-          if ! diff -q "$upstream_file" "$local_file" >/dev/null 2>&1; then
-            if is_hybrid_agent_path "$local_file"; then
+        if [ -f "$normalized_local_file" ]; then
+          if ! diff -q "$upstream_file" "$normalized_local_file" >/dev/null 2>&1; then
+            if is_hybrid_agent_path "$normalized_local_file"; then
               # Hybrid agent file (#363): only update the FRAMEWORK section.
-              if file_has_framework_markers "$local_file" && file_has_framework_markers "$upstream_file"; then
-                if merge_hybrid_agent_file "$upstream_file" "$local_file"; then
+              if file_has_framework_markers "$normalized_local_file" && file_has_framework_markers "$upstream_file"; then
+                if merge_hybrid_agent_file "$upstream_file" "$normalized_local_file"; then
                   # If the merge produced no diff vs. the prior local file,
                   # there's nothing to commit. Otherwise stage.
-                  if ! git diff --quiet -- "$local_file" 2>/dev/null; then
-                    git add "$local_file"
-                    FILES_CHANGED+=("$local_file")
-                    HYBRID_AGENTS_UPDATED+=("$local_file")
-                    echo "UPDATED (hybrid framework section): $local_file"
+                  if ! git diff --quiet -- "$normalized_local_file" 2>/dev/null; then
+                    git add "$normalized_local_file"
+                    FILES_CHANGED+=("$normalized_local_file")
+                    HYBRID_AGENTS_UPDATED+=("$normalized_local_file")
+                    echo "UPDATED (hybrid framework section): $normalized_local_file"
                   else
-                    echo "UNCHANGED (hybrid framework section identical): $local_file"
+                    echo "UNCHANGED (hybrid framework section identical): $normalized_local_file"
                   fi
                 else
-                  echo "WARNING: hybrid merge failed for $local_file; preserving local file untouched." >&2
+                  echo "WARNING: hybrid merge failed for $normalized_local_file; preserving local file untouched." >&2
                 fi
               else
                 # Legacy or malformed: preserve local entirely; warn loudly.
-                echo "WARNING: $local_file lacks <!-- FRAMEWORK:START/END --> markers; preserving local file. Run /bootstrap-agents to migrate." >&2
-                HYBRID_AGENTS_LEGACY_SKIPPED+=("$local_file")
+                echo "WARNING: $normalized_local_file lacks <!-- FRAMEWORK:START/END --> markers; preserving local file. Run /bootstrap-agents to migrate." >&2
+                HYBRID_AGENTS_LEGACY_SKIPPED+=("$normalized_local_file")
               fi
             else
-              cp "$upstream_file" "$local_file"
-              git add "$local_file"
-              FILES_CHANGED+=("$local_file")
-              echo "UPDATED: $local_file"
+              cp "$upstream_file" "$normalized_local_file"
+              git add "$normalized_local_file"
+              FILES_CHANGED+=("$normalized_local_file")
+              echo "UPDATED: $normalized_local_file"
             fi
           fi
         else
-          cp "$upstream_file" "$local_file"
-          git add "$local_file"
-          FILES_CHANGED+=("$local_file")
-          echo "ADDED: $local_file"
+          cp "$upstream_file" "$normalized_local_file"
+          git add "$normalized_local_file"
+          FILES_CHANGED+=("$normalized_local_file")
+          echo "ADDED: $normalized_local_file"
         fi
       done < <(find "$upstream_path" -type f)
     else
       # Single file sync
-      normalized_sync_path="$(normalize_rel_path "$sync_path")"
+      normalized_sync_path="$local_base"
       if is_runtime_protected "$normalized_sync_path"; then
         echo "SKIP (runtime-protected): $normalized_sync_path"
         FILES_SKIPPED_RUNTIME+=("$normalized_sync_path")
         continue
       fi
 
-      if is_override "$sync_path"; then
-        echo "SKIP (override): $sync_path"
-        FILES_SKIPPED_OVERRIDE+=("$sync_path")
+      if is_override_mapped "$normalized_sync_path" "$upstream_rel"; then
+        echo "SKIP (override): $normalized_sync_path"
+        FILES_SKIPPED_OVERRIDE+=("$normalized_sync_path")
         continue
       fi
-      if [ "$sync_path" = "$RUNNING_SCRIPT_REL" ]; then
-        echo "SKIP: $sync_path is the currently running script."
+      if [ "$normalized_sync_path" = "$RUNNING_SCRIPT_REL" ]; then
+        echo "SKIP: $normalized_sync_path is the currently running script."
         continue
       fi
 
-      if [ -f "$sync_path" ]; then
-        if ! diff -q "$upstream_path" "$sync_path" >/dev/null 2>&1; then
-          if is_hybrid_agent_path "$sync_path"; then
-            if file_has_framework_markers "$sync_path" && file_has_framework_markers "$upstream_path"; then
-              if merge_hybrid_agent_file "$upstream_path" "$sync_path"; then
-                if ! git diff --quiet -- "$sync_path" 2>/dev/null; then
-                  git add "$sync_path"
-                  FILES_CHANGED+=("$sync_path")
-                  HYBRID_AGENTS_UPDATED+=("$sync_path")
-                  echo "UPDATED (hybrid framework section): $sync_path"
+      if [ -f "$normalized_sync_path" ]; then
+        if ! diff -q "$upstream_path" "$normalized_sync_path" >/dev/null 2>&1; then
+          if is_hybrid_agent_path "$normalized_sync_path"; then
+            if file_has_framework_markers "$normalized_sync_path" && file_has_framework_markers "$upstream_path"; then
+              if merge_hybrid_agent_file "$upstream_path" "$normalized_sync_path"; then
+                if ! git diff --quiet -- "$normalized_sync_path" 2>/dev/null; then
+                  git add "$normalized_sync_path"
+                  FILES_CHANGED+=("$normalized_sync_path")
+                  HYBRID_AGENTS_UPDATED+=("$normalized_sync_path")
+                  echo "UPDATED (hybrid framework section): $normalized_sync_path"
                 else
-                  echo "UNCHANGED (hybrid framework section identical): $sync_path"
+                  echo "UNCHANGED (hybrid framework section identical): $normalized_sync_path"
                 fi
               else
-                echo "WARNING: hybrid merge failed for $sync_path; preserving local file untouched." >&2
+                echo "WARNING: hybrid merge failed for $normalized_sync_path; preserving local file untouched." >&2
               fi
             else
-              echo "WARNING: $sync_path lacks <!-- FRAMEWORK:START/END --> markers; preserving local file. Run /bootstrap-agents to migrate." >&2
-              HYBRID_AGENTS_LEGACY_SKIPPED+=("$sync_path")
+              echo "WARNING: $normalized_sync_path lacks <!-- FRAMEWORK:START/END --> markers; preserving local file. Run /bootstrap-agents to migrate." >&2
+              HYBRID_AGENTS_LEGACY_SKIPPED+=("$normalized_sync_path")
             fi
           else
-            cp "$upstream_path" "$sync_path"
-            git add "$sync_path"
-            FILES_CHANGED+=("$sync_path")
-            echo "UPDATED: $sync_path"
+            cp "$upstream_path" "$normalized_sync_path"
+            git add "$normalized_sync_path"
+            FILES_CHANGED+=("$normalized_sync_path")
+            echo "UPDATED: $normalized_sync_path"
           fi
         fi
       else
-        mkdir -p "$(dirname "$sync_path")"
-        cp "$upstream_path" "$sync_path"
-        git add "$sync_path"
-        FILES_CHANGED+=("$sync_path")
-        echo "ADDED: $sync_path"
+        mkdir -p "$(dirname "$normalized_sync_path")"
+        cp "$upstream_path" "$normalized_sync_path"
+        git add "$normalized_sync_path"
+        FILES_CHANGED+=("$normalized_sync_path")
+        echo "ADDED: $normalized_sync_path"
       fi
     fi
   done <<< "$SYNC_DIRS"
+fi
+
+###############################################################################
+# 7.2. Deprecation & rename cleanup (#1297)
+###############################################################################
+# When an upstream release ships `.gembaflow-deprecations.json` (schemaVersion 1),
+# clean up explicitly removed or renamed framework paths inside syncDirectories
+# without ever touching fork-owned skills, overrides, runtime-protected scripts,
+# or user content.
+DEPRECATIONS_MANIFEST="$EXTRACTED_DIR/.gembaflow-deprecations.json"
+if [ "$BOOTSTRAP_REENTRY_MODE" -eq 0 ] && [ -n "$EXTRACTED_DIR" ] && [ -f "$DEPRECATIONS_MANIFEST" ]; then
+  PARSED_DEPRECATIONS=$(python3 - "$DEPRECATIONS_MANIFEST" <<'PY'
+import json, sys
+
+manifest_path = sys.argv[1]
+with open(manifest_path, "r") as f:
+    data = json.load(f)
+
+if not isinstance(data, dict) or data.get("schemaVersion") != 1:
+    sys.stderr.write(f"WARNING: unsupported deprecation manifest schemaVersion in {manifest_path}; skipping.\n")
+    sys.exit(0)
+
+entries = data.get("entries", [])
+if not isinstance(entries, list):
+    sys.stderr.write(f"WARNING: invalid deprecation entries list in {manifest_path}; skipping.\n")
+    sys.exit(0)
+
+def safe_rel(val):
+    if not isinstance(val, str):
+        return None
+    s = val.strip()
+    if not s or s.startswith("/") or "\\" in s or "\n" in s or "\r" in s:
+        return None
+    parts = [p for p in s.split("/") if p and p != "."]
+    if not parts or any(p == ".." for p in parts):
+        return None
+    return "/".join(parts)
+
+for entry in entries:
+    if not isinstance(entry, dict):
+        continue
+    action = str(entry.get("action") or "").strip()
+    if action not in ("remove", "rename"):
+        sys.stderr.write(f"WARNING: ignoring unknown deprecation action '{action}' in {manifest_path}.\n")
+        continue
+    path = safe_rel(entry.get("path"))
+    if not path:
+        sys.stderr.write(f"WARNING: ignoring unsafe or empty deprecation path '{entry.get('path')}' in {manifest_path}.\n")
+        continue
+    replaced_by = ""
+    if action == "rename":
+        replaced_by = safe_rel(entry.get("replacedBy")) or ""
+    reason = str(entry.get("reason") or "").replace("\r", " ").replace("\n", " ").strip()
+    print(action)
+    print(path)
+    print(replaced_by)
+    print(reason)
+PY
+)
+  if [ -n "$PARSED_DEPRECATIONS" ]; then
+    while IFS= read -r dep_action; do
+      [ -z "$dep_action" ] && continue
+      IFS= read -r dep_path || dep_path=""
+      IFS= read -r dep_replaced_by || dep_replaced_by=""
+      IFS= read -r dep_reason || dep_reason=""
+
+      local_dep="$(map_upstream_to_local_path "$dep_path")"
+      [ -e "$local_dep" ] || continue
+
+      if ! is_within_sync_dirs "$local_dep"; then
+        echo "SKIP deprecation (outside syncDirectories): $local_dep"
+        continue
+      fi
+
+      if is_runtime_protected "$local_dep" || is_user_content_path "$local_dep"; then
+        echo "SKIP deprecation (protected): $local_dep"
+        continue
+      fi
+
+      dep_overridden=0
+      if is_override_mapped "$local_dep" "$dep_path"; then
+        dep_overridden=1
+      elif [ -d "$local_dep" ]; then
+        while IFS= read -r subfile; do
+          [ -z "$subfile" ] && continue
+          subfile="$(normalize_rel_path "$subfile")"
+          upstream_subfile="$(map_local_to_upstream_path "$subfile")"
+          if is_override_mapped "$subfile" "$upstream_subfile"; then
+            dep_overridden=1
+            break
+          fi
+        done < <(find "$local_dep" -type f)
+      fi
+      if [ "$dep_overridden" -eq 1 ]; then
+        echo "SKIP deprecation (override): $local_dep"
+        FILES_SKIPPED_OVERRIDE+=("$local_dep")
+        continue
+      fi
+
+      local_replacement=""
+      if [ "$dep_action" = "rename" ]; then
+        if [ -z "$dep_replaced_by" ]; then
+          echo "SKIP deprecation (replacement missing): $local_dep"
+          continue
+        fi
+        local_replacement="$(map_upstream_to_local_path "$dep_replaced_by")"
+        if [ ! -e "$local_replacement" ]; then
+          echo "SKIP deprecation (replacement missing: $local_replacement): $local_dep"
+          continue
+        fi
+      fi
+
+      git rm -rf --ignore-unmatch -- "$local_dep" >/dev/null 2>&1 || true
+      if [ -e "$local_dep" ]; then
+        rm -rf -- "$local_dep"
+      fi
+      FILES_REMOVED+=("$local_dep")
+      FILES_CHANGED+=("$local_dep")
+      if [ -n "$local_replacement" ] && [ -n "$dep_reason" ]; then
+        DEPRECATIONS_LOG+=("- \`${local_dep}\` (renamed to \`${local_replacement}\`: ${dep_reason})")
+      elif [ -n "$local_replacement" ]; then
+        DEPRECATIONS_LOG+=("- \`${local_dep}\` (renamed to \`${local_replacement}\`)")
+      elif [ -n "$dep_reason" ]; then
+        DEPRECATIONS_LOG+=("- \`${local_dep}\` (removed: ${dep_reason})")
+      else
+        DEPRECATIONS_LOG+=("- \`${local_dep}\` (${dep_action})")
+      fi
+      echo "REMOVED (deprecated): $local_dep"
+    done <<< "$PARSED_DEPRECATIONS"
+  fi
 fi
 
 if [ "${#FILES_SKIPPED_OVERRIDE[@]}" -gt 0 ]; then
@@ -851,13 +1107,28 @@ ${REFRESH_LIST}> These files are skipped during the main sync loop because the r
 "
 fi
 
+# Build deprecation cleanup section for PR body (#1297).
+DEPRECATIONS_SECTION=""
+if [ "${#FILES_REMOVED[@]}" -gt 0 ]; then
+  DEP_LIST=""
+  for line in "${DEPRECATIONS_LOG[@]}"; do
+    DEP_LIST="${DEP_LIST}> ${line}
+"
+  done
+  DEPRECATIONS_SECTION="
+> [!NOTE]
+> Deprecated framework paths removed:
+${DEP_LIST}> These paths were marked deprecated or renamed in upstream \`.gembaflow-deprecations.json\` and were not protected by \`.gembaflow-overrides\`.
+"
+fi
+
 PR_BODY="## Gemba Flow Framework Update
 
 Updates framework files from \`v${LOCAL_VERSION}\` to \`v${LATEST_VERSION}\`.
 
 ### Updated files
 
-${FILE_LIST}${HYBRID_SECTION}${RUNTIME_REFRESH_SECTION}
+${FILE_LIST}${HYBRID_SECTION}${DEPRECATIONS_SECTION}${RUNTIME_REFRESH_SECTION}
 ### Release notes
 
 See the full release notes: ${RELEASE_URL}
