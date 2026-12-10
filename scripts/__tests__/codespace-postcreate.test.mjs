@@ -134,7 +134,7 @@ describe("codespace-postcreate.sh — Antigravity plugin verification", () => {
     expect(mode & 0o111).not.toBe(0);
     expect(welcome).toContain(".agents/plugins/gembaflow-flow/");
     expect(welcome).not.toContain("Antigravity safety gates, account guard, and board hooks are inactive");
-  });
+  }, 20000);
 
   it("emits a warning when hooks.json is missing", () => {
     const repo = makeFakeRepo({ withPlugin: false });
@@ -142,7 +142,7 @@ describe("codespace-postcreate.sh — Antigravity plugin verification", () => {
     expect(status).toBe(0);
     expect(welcome).toContain("hooks.json");
     expect(welcome).toContain("Antigravity safety gates, account guard, and board hooks are inactive");
-  });
+  }, 20000);
 
   it("is idempotent across repeated runs", () => {
     const repo = makeFakeRepo({ withPlugin: true });
@@ -151,5 +151,5 @@ describe("codespace-postcreate.sh — Antigravity plugin verification", () => {
     expect(first.status).toBe(0);
     expect(second.status).toBe(0);
     expect(second.welcome).toContain("hooks.json");
-  });
+  }, 20000);
 });

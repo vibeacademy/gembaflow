@@ -102,7 +102,7 @@ Report progress with `→` / `✗` lines (AGENTS.md "Agent Output Format").
 
 1. **Repo labels** (idempotent):
    ```bash
-   gh label create deploy-preview --color 0E8A16 --description "Epic-branch: run preview CI + deploy" 2>/dev/null || true
+   bash scripts/setup-safety-labels.sh
    gh label create bdd:pass --color 0E8A16 --description "Playwright BDD passed on the preview" 2>/dev/null || true
    gh label create bdd:fail --color B60205 --description "Playwright BDD failed on the preview" 2>/dev/null || true
    ```
@@ -135,14 +135,13 @@ Report progress with `→` / `✗` lines (AGENTS.md "Agent Output Format").
      (`hot` > `reversible` > `flagged` > `internal`).
 3. **Existing PR:** refresh the `## Beads` section of the body
    (`gh pr edit --body-file`) so it lists every delivered bead.
-4. **Switch the preview on**, title tag first, then the label (the label
-   starts the GitHub chain, which waits for Render's preview service). Capture
-   a UTC timestamp immediately before adding `deploy-preview` so step 3 can
-   ignore earlier `preview-label.yml` runs:
+4. **Switch the preview on** via the opt-in `[render preview]` PR title tag
+   (`preview-deploy.yml` triggers on `opened`, `edited`, and `synchronize`
+   when the title contains `[render preview]`). Capture a UTC timestamp right
+   before tagging or pushing so step 3 can select the matching run:
    ```bash
+   TRIGGERED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
    gh pr edit <pr> --title "<title without tag> [render preview]"
-   LABEL_ADDED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-   gh pr edit <pr> --add-label deploy-preview
    ```
 
 ```
@@ -151,31 +150,22 @@ Report progress with `→` / `✗` lines (AGENTS.md "Agent Output Format").
 
 ## 3. Wait for the preview
 
-1. Find the run started by the label and watch it. It is a **Preview Label**
-   run (`preview-label.yml`, which calls `preview-deploy.yml`), not a
-   Preview Deploy run; the latter's runs for this commit (from `opened` or
-   the push) were gated off before the label existed. Initial `safety:*`
-   labels applied by `gh pr create` also emit an earlier `skipped`
-   `preview-label.yml` run for the same commit, so filter to the newest
-   non-`skipped` run created at or after `$LABEL_ADDED_AT` (in-progress runs
-   have `conclusion: null`, which passes `.conclusion != "skipped"`):
+1. Find and watch the **`preview-deploy.yml`** run triggered for `$HEAD_SHA`
+   (after `$TRIGGERED_AT` if the title was just edited, or the newest
+   non-`skipped` `preview-deploy.yml` run for `$HEAD_SHA` after a push):
    ```bash
-   gh run list --workflow preview-label.yml --commit "$HEAD_SHA" \
+   gh run list --workflow preview-deploy.yml --commit "$HEAD_SHA" \
      --json databaseId,status,conclusion,createdAt --limit 10 \
-     --jq '[.[] | select(.conclusion != "skipped" and .createdAt >= "'"$LABEL_ADDED_AT"'")] | sort_by(.createdAt) | reverse | .[0].databaseId // empty'
+     --jq '[.[] | select(.conclusion != "skipped")] | sort_by(.createdAt) | reverse | .[0].databaseId // empty'
    gh run watch <id> --exit-status
    ```
    It can take a minute to appear: poll the `gh run list` query every 15
-   seconds for up to 3 minutes until a matching run ID appears. If the label
-   was already on the PR (re-run after a push), there is no label event; use
-   the newest `preview-deploy.yml` run for the commit instead. If the switches
-   were off (checkpoint teardown, or `/deliver` turned them off), step 2 just
-   added the label, so the Preview Label run above is the right one. Then
-   confirm the "Deploy to Render Preview" job actually ran:
+   seconds for up to 3 minutes until a matching run ID appears. Then confirm
+   the "Deploy to Render Preview" job actually ran:
    `gh run view <id> --json jobs --jq '.jobs[] | select(.name | endswith("Deploy to Render Preview")) | .conclusion'`
    must be `success`. `skipped` means a gate stopped it (docs-only diff,
-   missing title tag, Render not configured): report which, then go to
-   URL discovery's operator fallback. On failure, show
+   missing `[render preview]` title tag, Render not configured): report which,
+   then go to URL discovery's operator fallback. On failure, show
    `gh run view <id> --log-failed | tail -50` and stop.
 2. **Discover the URL** (never construct it). In order:
    - the newest PR comment starting with `## Preview Deployment`: the
@@ -190,9 +180,12 @@ Report progress with `→` / `✗` lines (AGENTS.md "Agent Output Format").
      (ask_question, header `Preview URL`) to paste the URL via "Other",
      or stop. Do not fall back to localhost: that is not a preview
      validation.
-3. **Wait until it serves.** Poll `<url>/api/health` every 15 seconds for up
-   to 10 minutes until it returns 200 (free-plan previews cold-start
-   slowly).
+3. **Wait until it serves (verified health payload, not a 502 HTML page).**
+   Poll `<url>/api/health` every 15 seconds for up to 10 minutes (free-plan
+   previews cold-start slowly). Require BOTH HTTP 200 **and** a valid JSON
+   health body (or non-HTML body that does not contain Render's `502` /
+   `Application is shutting down` error markup) so a Render edge proxy swap
+   page returning HTTP 200 does not pass early.
 
 ```
 → Preview ready at <url>
@@ -316,15 +309,21 @@ Runs automatically after a BDD PASS in both `--checkpoint` and full mode unless 
 **Full mode:**
 
 1. Make sure CI actually ran **and** passed on the head commit. Skipped
-   checks pass branch protection but prove nothing (epic PRs skip CI without
-   the label). Use the run watched in step 3:
+   checks pass branch protection but prove nothing (epic PRs skip preview/some
+   checks without `[render preview]`). Use the run watched in step 3:
    `gh run view <id> --json headSha,jobs --jq '{headSha, jobs: [.jobs[] | {name, conclusion}]}'`.
    `headSha` must equal `HEAD_SHA`, and every "CI Checks" job must be
    `success`, not `skipped`. Red: treat as a failure (5a) with the failing
    check as the "scenario".
-2. `gh pr ready <pr>`.
+2. `gh pr ready <pr>`, then wait for any draft-skipped required checks on
+   `$HEAD_SHA` (`gh pr checks <pr> --watch`) to finish and pass **before**
+   launching `epic-reviewer`.
 3. Launch the `epic-reviewer` agent with the PR number, the epic id, and the
-   BDD summary (passed/failed/flaky counts, preview URL).
+   BDD summary (passed/failed/flaky counts, preview URL). **Sandbox note:**
+   keep `epic-reviewer` read-only/sandbox-safe; if its sandbox blocks `gh` or
+   `bd`, have it return its full verdict body and `bd` verdict commands so
+   you (the orchestrator) post the PR review/comment (`gh auth switch` to
+   reviewer first) and apply the `bd` verdict label.
 4. On **GO**: tell the operator the PR is ready for a human merge with
    **rebase-merge or merge commit** (not squash), and that re-running
    `/validate-epic <epic>` after the merge closes the beads. The preview stays
@@ -343,16 +342,15 @@ Runs automatically after a BDD PASS in both `--checkpoint` and full mode unless 
 
 Ask once (ask_question, header `Preview`):
 
-- **Tear down (Recommended)**: remove the label and title tag now. Render
-  deletes the preview; later bead pushes to the draft PR cost nothing.
+- **Tear down (Recommended)**: remove the `[render preview]` title tag now.
+  Render deletes the preview; later bead pushes to the draft PR cost nothing.
 - **Keep it up**: leave it for the operator to explore by hand. Remind them
   that every push to the PR now rebuilds the preview until they run
-  `/validate-epic <epic> --checkpoint` again or remove the label.
+  `/validate-epic <epic> --checkpoint` again or remove `[render preview]`.
 
 Tear down:
 
 ```bash
-gh pr edit <pr> --remove-label deploy-preview
 gh pr edit <pr> --title "<title without [render preview]>"
 ```
 
@@ -378,31 +376,20 @@ gh pr edit <pr> --title "<title without [render preview]>"
      provenance. Close nothing until they answer. Provenance must not claim a
      GO that didn't happen.
 
-   For every child that is not already closed:
-   `bd close <id> --reason="PR #<pr> merged to main (epic <epic>) <suffix>"`.
-   If a child is not `committed` (it was never delivered), do not close it.
-   List it and ask the operator whether to defer it
+   If any child is not `committed` (it was never delivered), do not close it:
+   list it and ask the operator whether to defer it
    (`bd update <id> --status=deferred`), move it to another epic, or leave
    it open.
+
+   For committed open children, close them in **dependency / topological
+   order** (close children whose dependencies are already closed or deferred
+   first; iterate in passes until all open `committed` children close, so a
+   downstream child depending on sibling beads never blocks earlier closure):
+   `bd close <id> --reason="PR #<pr> merged to main (epic <epic>) <suffix>"`.
 3. Close the epic the same way, last, only if every child is closed or
    deferred.
 4. Recommend deleting the local branch (`git branch -d <branch>`); the
    remote branch is the human's call.
 
----
-
-End with the Result Block:
-
-```
----
-
-**Result:** <epic> <checkpoint PASS | checkpoint FAIL | PASS, epic-reviewer GO | PASS, epic-reviewer NO-GO | FAIL | closed>
-PR: #<pr> (<draft | ready | merged>)
-Head: <short sha>
-Preview: <url | torn down>
-BDD: <p> passed / <f> failed / <k> flaky
-Visual check: <PASS | FAIL | SKIPPED | BLOCKED>
-Verdict: <GO | NO-GO | not run>
-Reworked / new beads: <ids or none>
-Next: <command or "human merge">
-```
+Summarize the outcome cleanly with clickable PR/preview links and any reworked
+or deferred bead IDs.

@@ -103,9 +103,13 @@ In trunk mode pass `epic: none` to `bead-worker`, `bead-reviewer` and
    auto-exports; the committed `.beads/` files are listed in
    `docs/BEADS.md`). Anything else, including any other `.beads/` file:
    stop and show it.
-6. **Claim.** `bd update <id> --claim --json`. If it fails, someone else holds
+6. **Main-drift pre-check (epic mode).** Before claiming in epic mode, run
+   `git fetch origin --quiet` and check `git log HEAD..origin/main --oneline`:
+   if `origin/main` has moved ahead and touched files relevant to `<id>`,
+   surface those commits to the operator before building on a drifted base.
+7. **Claim.** `bd update <id> --claim --json`. If it fails, someone else holds
    it: stop.
-7. **Base.** Record `BASE=$(git rev-parse HEAD)`.
+8. **Base.** Record `BASE=$(git rev-parse HEAD)`.
 
 ```
 → Pre-flight: <id> "<title>" on <branch>, claimed
@@ -127,14 +131,18 @@ not `pass`, or if it adds/modifies `e2e/` scenarios and `bdd` is not `pass`
 once (`send_message`) to run the missing check and clean up artifacts.
 
 **b. Reviewer.** Launch `bead-reviewer` with bead, epic, round, the worker's
-report, and on rounds > 1 the previous rulings. If its result has no
-`Commands run` section, or a `Local checks` value that the listed commands
-don't support, send it back once (send_message) asking for the missing
-evidence before going to the adjudicator. Pass the `Commands run` list on to
-the adjudicator.
+report, and on rounds > 1 the previous rulings. `bead-reviewer` stays
+strictly read-only (no edits, no scratch/probe test files in the working tree)
+and returns findings + `Commands run` to you rather than running `gh`/`bd`
+writes inside a sandbox. If its result has no `Commands run` section, or a
+`Local checks` value that the listed commands don't support, send it back
+once (send_message) asking for the missing evidence before going to the
+adjudicator. Pass the `Commands run` list on to the adjudicator.
 
 **c. Adjudicator.** Launch `review-adjudicator` with bead, epic, round, the
 reviewer's report, the worker's report, and earlier rulings and decisions.
+`review-adjudicator` also stays read-only and returns rulings; only you (the
+orchestrator) update `bd`, run `git`, or prompt the operator.
 
 **d. Act on the rulings.**
 
@@ -142,10 +150,12 @@ reviewer's report, the worker's report, and earlier rulings and decisions.
   pick up mid-loop):
   `bd note <id> "/deliver round <n> rulings: verdict <V>. ACTION: <F#: instruction; ...>. DEFER: <F#>. REJECT: <F#: reason>. ESCALATE: <E#>."`
 - **DEFER**: create each new bead now, in the backlog rather than under the
-  epic (a child would hold the epic open). In trunk mode use `followup:<id>`
-  in place of `followup:<epic>`:
+  epic (a child would hold the epic open). Triage the deferred task's priority
+  on its own severity (`2` for P2 default or `3` for P3 polish — never blindly
+  inherit a `P0`/`P1` parent priority unless the finding itself is critical).
+  In trunk mode use `followup:<id>` in place of `followup:<epic>`:
   ```bash
-  bd create "<title>" --type=task -p <bead's priority> --no-inherit-labels \
+  bd create "<title>" --type=task -p <2|3> --no-inherit-labels \
     -l "effort:<X>,<the bead's safety:* label>,followup:<epic>" \
     --deps "discovered-from:<id>" -d "<description>
 
@@ -230,24 +240,21 @@ the worker verbatim.
    ```bash
    gh pr list --head <branch> --state open --json number,labels,title
    ```
-   No open PR, or its labels lack `deploy-preview`: `git push -u origin <branch>`
+   No open PR, or its title lacks `[render preview]`: `git push -u origin <branch>`
    (the pre-push hook runs; never bypass it). Nothing rebuilds.
 
-   Open PR with `deploy-preview`: this push reruns full CI, and rebuilds the
-   Render preview if the PR title carries `[render preview]`
-   (`docs/EPIC-BRANCH-WORKFLOW.md` § "Preview environments"). Print that
-   cost (a full CI run, plus a Render rebuild only if the title tag is
-   on), then ask (ask_question, header `Preview on`, format per
-   Escalations above). Question text: "This push will run full CI on the
-   open epic PR (and rebuild its preview if the title tag is on); how should
-   /deliver push?"
+   Open PR with `[render preview]`: this push reruns full CI and rebuilds the
+   Render preview (`docs/EPIC-BRANCH-WORKFLOW.md` § "Preview environments").
+   Print that cost (a full CI run + Render rebuild), then ask (ask_question,
+   header `Preview on`, format per Escalations above). Question text: "This
+   push will run full CI on the open epic PR and rebuild its Render preview;
+   how should /deliver push?"
    - **Turn switches off, then push (Recommended)**: run the teardown
-     commands from `/validate-epic` step 6 (remove `deploy-preview`, then
-     drop `[render preview]` from the title), then push. Puts: no CI or
-     preview cost during rework. Takes: the preview is deleted; the next
-     `/validate-epic` turns the switches back on and rebuilds once. Risk:
-     Low — the teardown is the same one `/validate-epic` runs and is
-     reversible.
+     commands from `/validate-epic` step 6 (drop `[render preview]` from the
+     title), then push. Puts: no preview rebuild cost during rework. Takes:
+     the preview is deleted; the next `/validate-epic` restores
+     `[render preview]` and rebuilds once. Risk: Low — the teardown is
+     the same one `/validate-epic` runs and is reversible.
    - **Push now (rebuild)**: push with the switches on. Puts: the preview
      tracks this commit. Takes: a full CI run (plus a Render rebuild if the
      title carries `[render preview]`) per push. Risk: Low — it only costs

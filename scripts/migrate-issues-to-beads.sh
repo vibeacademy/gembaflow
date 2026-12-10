@@ -82,6 +82,17 @@ SKIPPED=0
 
 log() { echo "$*" | tee -a "$LOG"; }
 
+# resolve_origin_repo -> owner/repo extracted from git remote 'origin' if present
+resolve_origin_repo() {
+  local url slug
+  url=$(git remote get-url origin 2>/dev/null || true)
+  [ -n "$url" ] || return 0
+  if [[ "$url" =~ github\.com[:/]([^/]+/[^/]+)$ ]]; then
+    slug="${BASH_REMATCH[1]}"
+    printf '%s' "${slug%.git}"
+  fi
+}
+
 # gh repo routing: -R <repo> only when --repo was given (bash-3.2 empty-array
 # guard applies at every expansion site).
 gh_repo_args=()
@@ -268,8 +279,6 @@ main() {
     esac
   done
 
-  [ -n "$REPO" ] && gh_repo_args=(-R "$REPO")
-
   # The script migrates the repo it lives in: outputs land in that repo's
   # reports/, and the bd tracker is that repo's .beads/. Resolve a relative
   # --export-file against the invocation directory before moving.
@@ -277,6 +286,13 @@ main() {
     EXPORT_FILE="$PWD/$EXPORT_FILE"
   fi
   cd "$REPO_ROOT"
+
+  # Prefer git remote 'origin' over gh's default repo resolution, which can
+  # resolve to the upstream template repository in fork checkouts (#620).
+  if [ -z "$REPO" ]; then
+    REPO="$(resolve_origin_repo)"
+  fi
+  [ -n "$REPO" ] && gh_repo_args=(-R "$REPO")
 
   STAMP="$(date +%Y-%m-%d)"
   EXPORT="$OUT_DIR/export-$STAMP.json"

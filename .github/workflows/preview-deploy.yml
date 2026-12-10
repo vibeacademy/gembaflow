@@ -55,13 +55,16 @@ jobs:
     if: github.repository != 'vibeacademy/gembaflow' && needs.detect.outputs.should-run-ci == 'true'
     uses: ./.github/workflows/ci.yml
 
+  # Skip polling for a Supabase branch unless the PR opted into a Render
+  # preview, matching deploy-preview so non-preview PRs do not stall 10 min.
   wait-for-supabase:
     name: Wait for Supabase Branch
     needs: [detect, config]
     if: >-
       github.repository != 'vibeacademy/gembaflow' &&
       needs.detect.outputs.should-run-ci == 'true' &&
-      needs.config.outputs.supabase_configured == 'true'
+      needs.config.outputs.supabase_configured == 'true' &&
+      contains(github.event.pull_request.title, '[render preview]')
     runs-on: ubuntu-latest
     outputs:
       branch_ready: ${{ steps.check.outputs.conclusion || 'skipped' }}
@@ -78,9 +81,21 @@ jobs:
           intervalSeconds: 30
 
       - name: Check Supabase branch status
+        id: branch_status
         if: steps.check.outcome == 'failure' || steps.check.outputs.conclusion != 'success'
+        env:
+          BRANCH_CONCLUSION: ${{ steps.check.outputs.conclusion }}
         run: |
-          echo "Supabase branch status: ${{ steps.check.outputs.conclusion || 'unknown' }}"
+          set -euo pipefail
+          STATUS="${BRANCH_CONCLUSION:-unknown}"
+          echo "Supabase branch status: ${STATUS}"
+          CONCLUSION_NORM=$(printf '%s' "${BRANCH_CONCLUSION:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+          case "$CONCLUSION_NORM" in
+            failure|timed_out|cancelled|action_required|startup_failure)
+              echo "::error::Supabase Preview branch check ended with '${STATUS}' — failing fast before Render preview deploy."
+              exit 1
+              ;;
+          esac
           echo "Continuing with Supabase CLI credential detection..."
 
   deploy-preview:
@@ -88,20 +103,16 @@ jobs:
     needs: [detect, config, ci, wait-for-supabase]
     # `always()` lets us evaluate even if wait-for-supabase failed via its
     # continue-on-error (or was skipped for unconfigured Supabase). Hard
-    # gates: CI must have succeeded, the diff must touch a code path
-    # (docs-only PRs skip the Render compute), AND Render must actually be
-    # configured — otherwise this job previously exited 0 having deployed
-    # nothing, showing a false-green check. Unconfigured forks now see
-    # SKIPPED (neutral) instead.
-    # Hard gates: CI must have succeeded, the diff must touch a code path
-    # (docs-only PRs skip the Render compute), Render must actually be
-    # configured, AND the PR title must opt in with "[render preview]"
-    # (render.yaml uses previews.generation: manual).
+    # gates: CI must have succeeded, wait-for-supabase must have succeeded or
+    # skipped, the diff must touch a code path (docs-only PRs skip Compute),
+    # Render must actually be configured, AND the PR title must opt in with
+    # "[render preview]" (render.yaml uses previews.generation: manual).
     if: |
       always() &&
       needs.detect.outputs.should-run-ci == 'true' &&
       needs.config.outputs.render_configured == 'true' &&
       needs.ci.result == 'success' &&
+      (needs.wait-for-supabase.result == 'success' || needs.wait-for-supabase.result == 'skipped') &&
       contains(github.event.pull_request.title, '[render preview]')
     runs-on: ubuntu-latest
     permissions:
@@ -151,43 +162,75 @@ jobs:
             echo "Branch URL: $BRANCH_URL"
             echo "Branch ref: $BRANCH_REF"
 
+            ACTION_SERVICE_KEY="${{ steps.supabase_branch.outputs.service_role_key }}"
+
             if [ -z "$BRANCH_REF" ]; then
               echo "WARNING: Could not extract branch ref from URL"
               echo "SUPABASE_ANON_KEY=${{ steps.supabase_branch.outputs.anon_key }}" >> $GITHUB_ENV
-              echo "SUPABASE_SERVICE_KEY=${{ steps.supabase_branch.outputs.anon_key }}" >> $GITHUB_ENV
-              echo "service_role_key_source=anon_key_fallback" >> $GITHUB_OUTPUT
+              if [ -n "$ACTION_SERVICE_KEY" ] && [[ "$ACTION_SERVICE_KEY" != *"·"* ]] && [[ "$ACTION_SERVICE_KEY" != *"**"* ]]; then
+                echo "::add-mask::$ACTION_SERVICE_KEY"
+                echo "SUPABASE_SERVICE_KEY=$ACTION_SERVICE_KEY" >> $GITHUB_ENV
+                echo "service_role_key_source=branch_action" >> $GITHUB_OUTPUT
+              else
+                echo "SUPABASE_SERVICE_KEY=${{ steps.supabase_branch.outputs.anon_key }}" >> $GITHUB_ENV
+                echo "service_role_key_source=anon_key_fallback" >> $GITHUB_OUTPUT
+              fi
             else
               # Critical: JWT tokens carry routing via the ref claim.
-              # Must fetch branch-specific service_role key from Management API.
+              # Must fetch unmasked branch-specific secret/service_role key from Management API (?reveal=true).
               echo "Fetching API keys from Supabase Management API..."
 
               API_KEYS_RESPONSE=$(curl -s -X GET \
-                "https://api.supabase.com/v1/projects/${BRANCH_REF}/api-keys" \
+                "https://api.supabase.com/v1/projects/${BRANCH_REF}/api-keys?reveal=true" \
                 -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
                 -H "Content-Type: application/json")
 
-              echo "API response (first 200 chars): ${API_KEYS_RESPONSE:0:200}"
-
               if echo "$API_KEYS_RESPONSE" | jq -e 'type == "array"' > /dev/null 2>&1; then
-                SERVICE_ROLE_KEY=$(echo "$API_KEYS_RESPONSE" | jq -r '.[] | select(.name == "service_role") | .api_key // empty')
-                ANON_KEY=$(echo "$API_KEYS_RESPONSE" | jq -r '.[] | select(.name == "anon") | .api_key // empty')
+                echo "API keys metadata: $(echo "$API_KEYS_RESPONSE" | jq -c '[.[] | {name: (.name // null), type: (.type // null), format: (if ((.api_key // "") | startswith("sb_secret_")) then "sb_secret" elif ((.api_key // "") | startswith("sb_publishable_")) then "sb_publishable" elif ((.api_key // "") | startswith("eyJ")) then "jwt" else "other" end), len: ((.api_key // "") | length), masked: ((.api_key // "") | contains("·") or contains("**"))}]')"
+
+                SERVICE_ROLE_KEY=$(echo "$API_KEYS_RESPONSE" | jq -r '
+                  ([.[] | select(.type == "secret" and ((.api_key // "") | length > 0) and (((.api_key // "") | contains("·") or contains("**")) | not)) | .api_key][0]) //
+                  ([.[] | select(.name == "service_role" and ((.api_key // "") | length > 0) and (((.api_key // "") | contains("·") or contains("**")) | not)) | .api_key][0]) //
+                  empty
+                ')
+                ANON_KEY=$(echo "$API_KEYS_RESPONSE" | jq -r '
+                  ([.[] | select(.type == "publishable" and ((.api_key // "") | length > 0) and (((.api_key // "") | contains("·") or contains("**")) | not)) | .api_key][0]) //
+                  ([.[] | select(.name == "anon" and ((.api_key // "") | length > 0) and (((.api_key // "") | contains("·") or contains("**")) | not)) | .api_key][0]) //
+                  empty
+                ')
+
+                [ -n "$SERVICE_ROLE_KEY" ] && echo "::add-mask::$SERVICE_ROLE_KEY"
+                [ -n "$ANON_KEY" ] && echo "::add-mask::$ANON_KEY"
 
                 if [ -n "$SERVICE_ROLE_KEY" ]; then
                   echo "Successfully retrieved branch API keys"
                   echo "SUPABASE_ANON_KEY=${ANON_KEY:-${{ steps.supabase_branch.outputs.anon_key }}}" >> $GITHUB_ENV
                   echo "SUPABASE_SERVICE_KEY=$SERVICE_ROLE_KEY" >> $GITHUB_ENV
                   echo "service_role_key_source=branch_api" >> $GITHUB_OUTPUT
+                elif [ -n "$ACTION_SERVICE_KEY" ] && [[ "$ACTION_SERVICE_KEY" != *"·"* ]] && [[ "$ACTION_SERVICE_KEY" != *"**"* ]]; then
+                  echo "WARNING: Could not find unmasked service key via Management API; using supabase_branch output"
+                  echo "::add-mask::$ACTION_SERVICE_KEY"
+                  echo "SUPABASE_ANON_KEY=${ANON_KEY:-${{ steps.supabase_branch.outputs.anon_key }}}" >> $GITHUB_ENV
+                  echo "SUPABASE_SERVICE_KEY=$ACTION_SERVICE_KEY" >> $GITHUB_ENV
+                  echo "service_role_key_source=branch_action" >> $GITHUB_OUTPUT
                 else
-                  echo "WARNING: Could not find service_role key"
-                  echo "SUPABASE_ANON_KEY=${{ steps.supabase_branch.outputs.anon_key }}" >> $GITHUB_ENV
+                  echo "WARNING: Could not find unmasked service_role/secret key"
+                  echo "SUPABASE_ANON_KEY=${ANON_KEY:-${{ steps.supabase_branch.outputs.anon_key }}}" >> $GITHUB_ENV
                   echo "SUPABASE_SERVICE_KEY=${{ steps.supabase_branch.outputs.anon_key }}" >> $GITHUB_ENV
                   echo "service_role_key_source=anon_key_fallback" >> $GITHUB_OUTPUT
                 fi
               else
-                echo "WARNING: Failed to fetch API keys"
+                echo "API response was not a JSON array (first 200 chars): ${API_KEYS_RESPONSE:0:200}"
                 echo "SUPABASE_ANON_KEY=${{ steps.supabase_branch.outputs.anon_key }}" >> $GITHUB_ENV
-                echo "SUPABASE_SERVICE_KEY=${{ steps.supabase_branch.outputs.anon_key }}" >> $GITHUB_ENV
-                echo "service_role_key_source=anon_key_fallback" >> $GITHUB_OUTPUT
+                if [ -n "$ACTION_SERVICE_KEY" ] && [[ "$ACTION_SERVICE_KEY" != *"·"* ]] && [[ "$ACTION_SERVICE_KEY" != *"**"* ]]; then
+                  echo "WARNING: Falling back to supabase_branch service_role_key output"
+                  echo "::add-mask::$ACTION_SERVICE_KEY"
+                  echo "SUPABASE_SERVICE_KEY=$ACTION_SERVICE_KEY" >> $GITHUB_ENV
+                  echo "service_role_key_source=branch_action" >> $GITHUB_OUTPUT
+                else
+                  echo "SUPABASE_SERVICE_KEY=${{ steps.supabase_branch.outputs.anon_key }}" >> $GITHUB_ENV
+                  echo "service_role_key_source=anon_key_fallback" >> $GITHUB_OUTPUT
+                fi
               fi
             fi
           else
@@ -210,7 +253,7 @@ jobs:
 
           supabase link --project-ref "$BRANCH_REF"
 
-          if supabase db push; then
+          if supabase db push --remote --include-all --yes; then
             echo "Migrations applied successfully"
             echo "migration_status=success" >> $GITHUB_OUTPUT
           else
@@ -339,7 +382,8 @@ jobs:
         id: render_env
         if: >-
           steps.render_preview.outputs.preview_found == 'true' &&
-          needs.config.outputs.supabase_configured == 'true'
+          needs.config.outputs.supabase_configured == 'true' &&
+          steps.supabase_env.outputs.branch_exists == 'true'
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
         run: |
@@ -351,8 +395,8 @@ jobs:
             -H "Authorization: Bearer ${RENDER_API_KEY}" \
             -H "Accept: application/json")
 
-          if ! echo "$CURRENT_VARS" | jq -e 'type' > /dev/null 2>&1; then
-            echo "ERROR: Render env-vars API returned non-JSON response"
+          if ! echo "$CURRENT_VARS" | jq -e 'type == "array"' > /dev/null 2>&1; then
+            echo "ERROR: Render env-vars API did not return a JSON array"
             echo "Response (first 500 chars): ${CURRENT_VARS:0:500}"
             echo "env_updated=false" >> $GITHUB_OUTPUT
             exit 0

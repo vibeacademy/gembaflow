@@ -1,6 +1,6 @@
 ---
 name: mode
-description: "Select, list, or inspect the assistant mode for the main Claude session"
+description: "Select, list, or inspect the assistant mode for the main Antigravity session"
 ---
 
 # /mode — Select or inspect the assistant mode
