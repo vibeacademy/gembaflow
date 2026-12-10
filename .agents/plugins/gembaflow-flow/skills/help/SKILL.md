@@ -18,7 +18,7 @@ Print the following table to the operator.
 | `/review-pr` | Review PRs for beads labeled in-review |
 | `/review-to-tickets` | Convert review Suggestions into backlog beads |
 | `/board-refresh` | Regenerate the kanban + tech-tree HTML projections from bd state |
-| `/swarm` | Run N parallel implementations of one bead |
+| `/swarm-variants` | Run N parallel implementations of one bead |
 | `/check-milestone` | Check milestone progress |
 | `/sprint-status` | Bead/board health overview |
 | `/research` | Market research with web search |
@@ -41,5 +41,5 @@ Print the following table to the operator.
 After the table, print one line:
 
 ```
-For details on a specific command, open .agents/plugins/gembaflow-flow/skills/<name>.md.
+For details on a specific skill, open `.agents/plugins/gembaflow-flow/skills/<name>/SKILL.md`.
 ```

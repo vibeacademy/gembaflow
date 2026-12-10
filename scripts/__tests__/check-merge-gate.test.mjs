@@ -94,6 +94,14 @@ describe("check-merge-gate.sh", () => {
       expect(r.all).toContain("does not cite a bead");
     });
 
+    it("accepts dotted child-bead citations (va-1a2.1 and va-1a2.1.2)", () => {
+      for (const bead of ["va-1a2.1", "va-1a2.1.2"]) {
+        const r = runGate(basePr({ body: `Summary\n\nBead: ${bead}\n` }));
+        expect(r.status, `bead=${bead}: ${r.all}`).toBe(0);
+        expect(r.stdout).toContain(`OK: condition 1 — cites bead ${bead}`);
+      }
+    });
+
     it("fails on a malformed citation (issue number, not a bead id)", () => {
       const r = runGate(basePr({ body: "Bead: #123\n" }));
       expect(r.status).toBe(1);

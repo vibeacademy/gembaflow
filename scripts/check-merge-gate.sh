@@ -101,7 +101,7 @@ fail() {
 
 # --- Condition 1 — PR body cites a bead -------------------------------------
 BEAD=$(jq -r '.body // ""' "$PR_JSON" \
-  | grep -oE '^Bead:[[:space:]]*[a-z]+-[a-z0-9]+[[:space:]]*$' \
+  | grep -oE '^Bead:[[:space:]]*[a-z]+-[a-z0-9]+(\.[0-9]+)*[[:space:]]*$' \
   | head -1 | sed -E 's/^Bead:[[:space:]]*//; s/[[:space:]]*$//' || true)
 if [ -z "$BEAD" ]; then
   fail "Condition 1: PR #${PR} does not cite a bead (need a 'Bead: <id>' line in the body, e.g. 'Bead: va-1a2')"

@@ -59,12 +59,24 @@ if ! command -v gh >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! gh repo view --json nameWithOwner >/dev/null 2>&1; then
-  echo "ERROR: gh CLI cannot resolve the current repo. Run 'gh auth status' to check." >&2
-  exit 1
-fi
+resolve_origin_repo() {
+  local url slug
+  url=$(git remote get-url origin 2>/dev/null || true)
+  [ -n "$url" ] || return 0
+  if [[ "$url" =~ github\.com[:/]([^/]+/[^/]+)$ ]]; then
+    slug="${BASH_REMATCH[1]}"
+    printf '%s' "${slug%.git}"
+  fi
+}
 
-REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+REPO=$(resolve_origin_repo)
+if [ -z "$REPO" ]; then
+  if ! gh repo view --json nameWithOwner >/dev/null 2>&1; then
+    echo "ERROR: gh CLI cannot resolve the current repo. Run 'gh auth status' or check git remote 'origin'." >&2
+    exit 1
+  fi
+  REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+fi
 
 # Four canonical labels per docs/safety-classes.md.
 # Format: name|color|description (| is the delimiter; none of these values contain |)

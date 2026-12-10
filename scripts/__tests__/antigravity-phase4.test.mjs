@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
-import { resolve, dirname, join } from "node:path";
+import { resolve, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -185,6 +185,75 @@ describe("Antigravity Phase 4 workflows, UI specialists, & skill upgrades", () =
       for (const file of files) {
         const content = readFileSync(file, "utf8");
         expect(content, `legacy Claude reference in ${file}`).not.toMatch(forbidden);
+      }
+    });
+
+    it("all agent and skill frontmatters have non-empty name and non-placeholder description", () => {
+      const bareIndicators = new Set(["|-", "|", ">-", ">", "|+", ">+"]);
+
+      const parseFrontmatterKeys = (filePath) => {
+        const raw = readFileSync(filePath, "utf8");
+        const lines = raw.split(/\r?\n/);
+        expect(lines[0], `${relative(REPO_ROOT, filePath)}: must start with ---`).toBe("---");
+        const result = {};
+        let closed = false;
+        let currentKey = "";
+        let hasVal = false;
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i];
+          if (line === "---") {
+            if (currentKey) result[currentKey] = hasVal;
+            closed = true;
+            break;
+          }
+          if (!line.trim() || /^\s*#/.test(line)) continue;
+          if (/^\s+/.test(line)) {
+            if (currentKey && /\S/.test(line)) hasVal = true;
+            continue;
+          }
+          const kv = line.match(/^([A-Za-z0-9_-]+):(.*)$/);
+          expect(kv, `${relative(REPO_ROOT, filePath)}: invalid frontmatter line ${i + 1}`).not.toBeNull();
+          if (currentKey) result[currentKey] = hasVal;
+          currentKey = kv[1];
+          const val = kv[2].trim();
+          hasVal = !(val === "" || val === '""' || val === "''" || bareIndicators.has(val));
+        }
+        expect(closed, `${relative(REPO_ROOT, filePath)}: missing closing ---`).toBe(true);
+        return result;
+      };
+
+      const targets = [
+        ...walkFiles(resolve(PLUGIN_ROOT, "agents")).filter((f) => f.endsWith(".md")),
+        ...walkFiles(resolve(PLUGIN_ROOT, "skills")).filter((f) => f.endsWith("/SKILL.md")),
+      ];
+      expect(targets.length).toBeGreaterThanOrEqual(45);
+      for (const filePath of targets) {
+        const label = relative(REPO_ROOT, filePath);
+        const keys = parseFrontmatterKeys(filePath);
+        expect(keys.name, `${label}: missing non-empty name`).toBe(true);
+        expect(keys.description, `${label}: missing non-empty description`).toBe(true);
+      }
+    });
+
+    it("gembaflow-flow markdown files contain no /Users/ paths or stale Claude wording", () => {
+      const mdFiles = walkFiles(PLUGIN_ROOT).filter((f) => f.endsWith(".md"));
+      const machinePathRe = /(?:^|[\s`'"])\/Users\/[^/\s]+/;
+      const staleStrings = [
+        "in this Claude Code setup",
+        ".claude/commands/",
+        "main Claude session",
+      ];
+      for (const filePath of mdFiles) {
+        const label = relative(REPO_ROOT, filePath);
+        const text = readFileSync(filePath, "utf8");
+        expect(machinePathRe.test(text), `${label}: contains machine-specific /Users/ path`).toBe(
+          false,
+        );
+        for (const stale of staleStrings) {
+          expect(text, `${label}: contains stale string ${JSON.stringify(stale)}`).not.toContain(
+            stale,
+          );
+        }
       }
     });
   });

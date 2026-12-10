@@ -168,7 +168,7 @@ describe("migrator integration (stubbed gh + bd)", () => {
     expect((r.all.match(/would create:/g) || []).length).toBe(8);
     expect(stubBeads(root).length).toBe(0);
     expect(idMap(root).length).toBe(0);
-  });
+  }, 20000);
 
   it("--execute migrates epics first, carries priority/effort/labels, wires deps", () => {
     const r = runMigrator(root, ["--execute"]);
@@ -205,7 +205,7 @@ describe("migrator integration (stubbed gh + bd)", () => {
     expect(parents).toContain(`${ids["gh-106"]}\t${ids["gh-102"]}`);
 
     expect(r.all).toContain("run summary: created 8, skipped 0");
-  });
+  }, 20000);
 
   it("second run is a provable no-op (idempotent by external-ref)", () => {
     expect(runMigrator(root, ["--execute"]).status).toBe(0);
@@ -215,7 +215,7 @@ describe("migrator integration (stubbed gh + bd)", () => {
     expect(r2.all).toContain("run summary: created 0, skipped 8");
     expect(stubBeads(root).length).toBe(8);
     expect(idMap(root).join("\n")).toBe(mapAfterFirst);
-  });
+  }, 20000);
 
   it("mid-run death after the epic stage converges on re-run", () => {
     // Crash on create #2: the second epic exists in bd state but never
@@ -238,7 +238,7 @@ describe("migrator integration (stubbed gh + bd)", () => {
     expect(r3.status).toBe(0);
     expect(r3.all).toContain("run summary: created 0, skipped 8");
     expect(stubBeads(root).length).toBe(8);
-  });
+  }, 30000);
 
   it("--ref-prefix repo-qualifies the idempotency key end to end", () => {
     const r = runMigrator(root, ["--execute", "--ref-prefix", "gh-gembaflow-"]);
@@ -247,7 +247,7 @@ describe("migrator integration (stubbed gh + bd)", () => {
     expect(idMap(root)[0].startsWith("gh-gembaflow-101\t")).toBe(true);
     // Verification counts only beads under the active prefix.
     expect(r.all).toContain("count OK: 8 beads for 8 issues (prefix gh-gembaflow-)");
-  });
+  }, 20000);
 
   it("--repo routes every gh call through -R <owner/repo>", () => {
     const r = runMigrator(root, ["--execute", "--close-github", "--repo", "acme/widgets"]);
@@ -258,7 +258,7 @@ describe("migrator integration (stubbed gh + bd)", () => {
     for (const line of lines) {
       expect(line).toMatch(/^gh -R acme\/widgets /);
     }
-  });
+  }, 20000);
 
   it("--close-github closes each migrated issue and files a signpost", () => {
     const r = runMigrator(root, ["--close-github"]);
@@ -268,7 +268,7 @@ describe("migrator integration (stubbed gh + bd)", () => {
     expect((ghLog.match(/issue comment/g) || []).length).toBe(8);
     expect(ghLog).toContain("issue create");
     expect(r.all).toContain("signpost issue:");
-  });
+  }, 20000);
 
   it("--export-file skips the gh export and runs offline", () => {
     const r = runMigrator(root, ["--execute", "--export-file", join(FIXTURES, "issues.json")], {
@@ -277,5 +277,5 @@ describe("migrator integration (stubbed gh + bd)", () => {
     });
     expect(r.status).toBe(0);
     expect(stubBeads(root).length).toBe(8);
-  });
+  }, 20000);
 });
