@@ -36,11 +36,21 @@ if [ -f ".mcp.json" ]; then
     fi
 fi
 
+# Validate .gembaflow-deprecations.json if it exists
+if [ -f ".gembaflow-deprecations.json" ]; then
+    if ! validate_json ".gembaflow-deprecations.json"; then
+        ERRORS=$((ERRORS + 1))
+    elif ! node -e "const d=JSON.parse(require('fs').readFileSync('.gembaflow-deprecations.json','utf8')); if (d.schemaVersion !== 1 || !Array.isArray(d.entries)) process.exit(1);" 2>/dev/null; then
+        echo "FAIL: .gembaflow-deprecations.json - Expected schemaVersion === 1 and entries array"
+        ERRORS=$((ERRORS + 1))
+    fi
+fi
+
 # Validate Antigravity plugin and workflow JSON manifests
 for file in \
-    .agents/plugins/gembaflow-flow/plugin.json \
-    .agents/plugins/gembaflow-flow/hooks.json \
-    .agents/plugins/gembaflow-flow/workflows/*.workflow.json; do
+    .agents/plugins/*/plugin.json \
+    .agents/plugins/*/hooks.json \
+    .agents/plugins/*/workflows/*.workflow.json; do
     if [ -f "$file" ]; then
         if ! validate_json "$file"; then
             ERRORS=$((ERRORS + 1))

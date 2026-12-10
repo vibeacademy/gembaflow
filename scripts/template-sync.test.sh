@@ -1227,6 +1227,431 @@ else
 fi
 popd >/dev/null
 
+###############################################################################
+# Scenario 10a: custom pluginDir with syncDirectories pointing to athena-flow
+###############################################################################
+echo ""
+echo "Scenario 10a: custom pluginDir syncs to mapped plugin directory (#1297)"
+
+PD1_DIR="$WORK_DIR/plugin-dir-explicit"
+mkdir -p "$PD1_DIR/.agents/plugins/athena-flow/agents" \
+         "$PD1_DIR/.agents/plugins/athena-flow/rules" \
+         "$PD1_DIR/.agents/plugins/athena-flow/skills/clinic-ops" \
+         "$PD1_DIR/scripts/lib"
+cp scripts/template-sync.sh "$PD1_DIR/scripts/template-sync.sh"
+cp scripts/lib/overrides.sh "$PD1_DIR/scripts/lib/overrides.sh"
+chmod +x "$PD1_DIR/scripts/template-sync.sh"
+
+cat > "$PD1_DIR/.gembaflow-version" <<'JSON'
+{
+  "version": "1.9.0",
+  "pluginDir": ".agents/plugins/athena-flow",
+  "syncDirectories": [
+    ".agents/plugins/athena-flow"
+  ]
+}
+JSON
+
+cat > "$PD1_DIR/.gembaflow-overrides" <<'OV'
+.agents/plugins/athena-flow/rules/AGENTS.md
+OV
+
+cat > "$PD1_DIR/.agents/plugins/athena-flow/agents/pr-reviewer.md" <<'MD'
+# PR Reviewer
+<!-- FRAMEWORK:START -->
+Old framework block
+<!-- FRAMEWORK:END -->
+
+## Athena Clinic Specialization
+Keep patient PHI out of PR comments.
+MD
+
+cat > "$PD1_DIR/.agents/plugins/athena-flow/rules/AGENTS.md" <<'MD'
+# Athena Rules (overridden)
+Local rule line.
+MD
+
+cat > "$PD1_DIR/.agents/plugins/athena-flow/skills/clinic-ops/SKILL.md" <<'MD'
+---
+name: clinic-ops
+description: "Athena custom skill"
+---
+Custom clinic ops content.
+MD
+
+mkdir -p "$WORK_DIR/pd1-upstream/vibeacademy-gembaflow-release/.agents/plugins/gembaflow-flow/agents" \
+         "$WORK_DIR/pd1-upstream/vibeacademy-gembaflow-release/.agents/plugins/gembaflow-flow/rules" \
+         "$WORK_DIR/pd1-upstream/vibeacademy-gembaflow-release/.agents/plugins/gembaflow-flow/skills/retro" \
+         "$WORK_DIR/pd1-upstream/vibeacademy-gembaflow-release/.agents/plugins/gembaflow-flow/skills/mode/references"
+
+cat > "$WORK_DIR/pd1-upstream/vibeacademy-gembaflow-release/.agents/plugins/gembaflow-flow/agents/pr-reviewer.md" <<'MD'
+# PR Reviewer
+<!-- FRAMEWORK:START -->
+Updated framework block v2.1.0
+<!-- FRAMEWORK:END -->
+
+## Template Placeholder
+Replace me.
+MD
+
+cat > "$WORK_DIR/pd1-upstream/vibeacademy-gembaflow-release/.agents/plugins/gembaflow-flow/rules/AGENTS.md" <<'MD'
+# Upstream Rules
+Should not overwrite override.
+MD
+
+cat > "$WORK_DIR/pd1-upstream/vibeacademy-gembaflow-release/.agents/plugins/gembaflow-flow/skills/retro/SKILL.md" <<'MD'
+---
+name: retro
+description: "Sailboat retro"
+---
+Upstream /retro content.
+MD
+
+cat > "$WORK_DIR/pd1-upstream/vibeacademy-gembaflow-release/.agents/plugins/gembaflow-flow/skills/mode/references/default.md" <<'MD'
+# Default mode
+MD
+
+tar -czf "$WORK_DIR/pd1-upstream.tar.gz" -C "$WORK_DIR/pd1-upstream" vibeacademy-gembaflow-release
+
+mkdir -p "$WORK_DIR/pd1-bin"
+cat > "$WORK_DIR/pd1-bin/curl" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$*" == *"/releases/latest"* ]]; then
+  printf '{"tag_name":"v2.1.0","html_url":"https://example.invalid/release","tarball_url":"https://example.invalid/pd1-upstream.tar.gz"}'
+  exit 0
+fi
+if [[ "$*" == *"pd1-upstream.tar.gz"* ]]; then
+  out=''
+  while [ "$#" -gt 0 ]; do
+    if [ "$1" = "-o" ]; then out="$2"; shift 2; continue; fi
+    shift
+  done
+  cp "$TEST_PD1_TARBALL" "$out"
+  exit 0
+fi
+exit 1
+SH
+chmod +x "$WORK_DIR/pd1-bin/curl"
+cat > "$WORK_DIR/pd1-bin/gh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "auth" && "${2:-}" == "token" ]]; then echo "fake-token"; exit 0; fi
+if [[ "${1:-}" == "pr" && "${2:-}" == "list" ]]; then echo '[]'; exit 0; fi
+if [[ "${1:-}" == "pr" && "${2:-}" == "create" ]]; then
+  while [ "$#" -gt 0 ]; do
+    if [ "$1" = "--body" ]; then
+      printf '%s\n' "$2" > "$TEST_PD1_PR_BODY"
+      shift 2
+      continue
+    fi
+    shift
+  done
+  echo "https://example.invalid/pr/1297-10a"
+  exit 0
+fi
+exit 0
+SH
+chmod +x "$WORK_DIR/pd1-bin/gh"
+
+pushd "$PD1_DIR" >/dev/null
+git init >/dev/null
+git -c user.name=test -c user.email=t@t.invalid add .
+git -c user.name=test -c user.email=t@t.invalid commit -m "init pd1" >/dev/null
+git init --bare "$WORK_DIR/pd1-origin.git" >/dev/null
+git remote add origin "$WORK_DIR/pd1-origin.git"
+git push -u origin HEAD >/dev/null
+
+if TEST_PD1_TARBALL="$WORK_DIR/pd1-upstream.tar.gz" \
+   TEST_PD1_PR_BODY="$WORK_DIR/pd1-pr-body.md" \
+   PATH="$WORK_DIR/pd1-bin:$PATH" \
+   bash scripts/template-sync.sh > "$WORK_DIR/pd1-run.log" 2>&1; then
+
+  if [ -f ".agents/plugins/athena-flow/skills/retro/SKILL.md" ] && grep -q "Upstream /retro content" ".agents/plugins/athena-flow/skills/retro/SKILL.md"; then
+    pass "10a: new skill synced into custom pluginDir (athena-flow)"
+  else
+    cat "$WORK_DIR/pd1-run.log"
+    fail "10a: expected new skill under .agents/plugins/athena-flow/skills/retro/SKILL.md"
+  fi
+
+  if [ ! -e ".agents/plugins/gembaflow-flow" ]; then
+    pass "10a: .agents/plugins/gembaflow-flow was NOT created"
+  else
+    fail "10a: .agents/plugins/gembaflow-flow should not exist on disk"
+  fi
+
+  if grep -q "Updated framework block v2.1.0" ".agents/plugins/athena-flow/agents/pr-reviewer.md" \
+     && grep -q "Keep patient PHI out of PR comments." ".agents/plugins/athena-flow/agents/pr-reviewer.md" \
+     && ! grep -q "Template Placeholder" ".agents/plugins/athena-flow/agents/pr-reviewer.md"; then
+    pass "10a: hybrid agent under athena-flow merged FRAMEWORK block and kept fork specialization"
+  else
+    fail "10a: hybrid agent merge failed under custom pluginDir"
+  fi
+
+  if grep -q "Local rule line." ".agents/plugins/athena-flow/rules/AGENTS.md"; then
+    pass "10a: overridden rules/AGENTS.md preserved under custom pluginDir"
+  else
+    fail "10a: overridden rules/AGENTS.md was clobbered"
+  fi
+
+  if grep -q "Custom clinic ops content." ".agents/plugins/athena-flow/skills/clinic-ops/SKILL.md"; then
+    pass "10a: fork-owned custom skill preserved under custom pluginDir"
+  else
+    fail "10a: fork-owned custom skill missing"
+  fi
+else
+  cat "$WORK_DIR/pd1-run.log"
+  fail "10a: template-sync.sh exited non-zero"
+fi
+popd >/dev/null
+
+###############################################################################
+# Scenario 10b: pluginName maps upstream syncDirectories entry & overrides
+###############################################################################
+echo ""
+echo "Scenario 10b: pluginName maps gembaflow-flow syncDirectories & overrides (#1297)"
+
+PD2_DIR="$WORK_DIR/plugin-name-mapped"
+mkdir -p "$PD2_DIR/.agents/plugins/vibeacademy-flow/rules" \
+         "$PD2_DIR/scripts/lib"
+cp scripts/template-sync.sh "$PD2_DIR/scripts/template-sync.sh"
+cp scripts/lib/overrides.sh "$PD2_DIR/scripts/lib/overrides.sh"
+chmod +x "$PD2_DIR/scripts/template-sync.sh"
+
+cat > "$PD2_DIR/.gembaflow-version" <<'JSON'
+{
+  "version": "1.9.0",
+  "pluginName": "vibeacademy-flow",
+  "syncDirectories": [
+    ".agents/plugins/gembaflow-flow"
+  ]
+}
+JSON
+
+# Override written using upstream path form must still protect mapped local file.
+cat > "$PD2_DIR/.gembaflow-overrides" <<'OV'
+.agents/plugins/gembaflow-flow/rules/AGENTS.md
+OV
+
+cat > "$PD2_DIR/.agents/plugins/vibeacademy-flow/rules/AGENTS.md" <<'MD'
+# VibeAcademy Rules (overridden via upstream path)
+Keep local content.
+MD
+
+pushd "$PD2_DIR" >/dev/null
+git init >/dev/null
+git -c user.name=test -c user.email=t@t.invalid add .
+git -c user.name=test -c user.email=t@t.invalid commit -m "init pd2" >/dev/null
+git init --bare "$WORK_DIR/pd2-origin.git" >/dev/null
+git remote add origin "$WORK_DIR/pd2-origin.git"
+git push -u origin HEAD >/dev/null
+
+if TEST_PD1_TARBALL="$WORK_DIR/pd1-upstream.tar.gz" \
+   TEST_PD1_PR_BODY="$WORK_DIR/pd2-pr-body.md" \
+   PATH="$WORK_DIR/pd1-bin:$PATH" \
+   bash scripts/template-sync.sh > "$WORK_DIR/pd2-run.log" 2>&1; then
+
+  if [ -f ".agents/plugins/vibeacademy-flow/skills/retro/SKILL.md" ] && [ ! -e ".agents/plugins/gembaflow-flow" ]; then
+    pass "10b: pluginName mapped syncDirectories to vibeacademy-flow without duplicating gembaflow-flow"
+  else
+    cat "$WORK_DIR/pd2-run.log"
+    fail "10b: pluginName mapping failed"
+  fi
+
+  if grep -q "Keep local content." ".agents/plugins/vibeacademy-flow/rules/AGENTS.md"; then
+    pass "10b: upstream-form override protected mapped local rules/AGENTS.md"
+  else
+    fail "10b: mapped override check failed"
+  fi
+else
+  cat "$WORK_DIR/pd2-run.log"
+  fail "10b: template-sync.sh exited non-zero"
+fi
+popd >/dev/null
+
+###############################################################################
+# Scenario 10c: invalid pluginDir path traversal is rejected cleanly
+###############################################################################
+echo ""
+echo "Scenario 10c: unsafe pluginDir rejects path traversal (#1297)"
+
+PD3_DIR="$WORK_DIR/plugin-dir-invalid"
+mkdir -p "$PD3_DIR/scripts/lib"
+cp scripts/template-sync.sh "$PD3_DIR/scripts/template-sync.sh"
+cp scripts/lib/overrides.sh "$PD3_DIR/scripts/lib/overrides.sh"
+chmod +x "$PD3_DIR/scripts/template-sync.sh"
+
+cat > "$PD3_DIR/.gembaflow-version" <<'JSON'
+{
+  "version": "1.9.0",
+  "pluginDir": "../escape",
+  "syncDirectories": [
+    ".agents/plugins/gembaflow-flow"
+  ]
+}
+JSON
+
+pushd "$PD3_DIR" >/dev/null
+if PATH="$WORK_DIR/pd1-bin:$PATH" bash scripts/template-sync.sh > "$WORK_DIR/pd3-run.log" 2>&1; then
+  fail "10c: expected non-zero exit for invalid pluginDir '../escape'"
+else
+  if grep -q "ERROR: invalid pluginDir" "$WORK_DIR/pd3-run.log"; then
+    pass "10c: invalid pluginDir rejected with explicit error before mutating repo"
+  else
+    cat "$WORK_DIR/pd3-run.log"
+    fail "10c: expected 'ERROR: invalid pluginDir' message"
+  fi
+fi
+popd >/dev/null
+
+###############################################################################
+# Scenario 11: deprecation & rename cleanup guardrails (#1297)
+###############################################################################
+echo ""
+echo "Scenario 11: .gembaflow-deprecations.json rename/remove with safety guards (#1297)"
+
+DEP_DIR="$WORK_DIR/deprecations"
+mkdir -p "$DEP_DIR/.agents/plugins/athena-flow/skills/post-mortem" \
+         "$DEP_DIR/.agents/plugins/athena-flow/skills/obsolete-skill" \
+         "$DEP_DIR/.agents/plugins/athena-flow/skills/kept-by-override" \
+         "$DEP_DIR/.agents/plugins/athena-flow/skills/missing-target-rename" \
+         "$DEP_DIR/.agents/plugins/athena-flow/skills/custom-skill" \
+         "$DEP_DIR/docs" \
+         "$DEP_DIR/scripts/lib"
+cp scripts/template-sync.sh "$DEP_DIR/scripts/template-sync.sh"
+cp scripts/lib/overrides.sh "$DEP_DIR/scripts/lib/overrides.sh"
+chmod +x "$DEP_DIR/scripts/template-sync.sh"
+
+cat > "$DEP_DIR/.gembaflow-version" <<'JSON'
+{
+  "version": "1.9.0",
+  "pluginName": "athena-flow",
+  "syncDirectories": [
+    ".agents/plugins/athena-flow"
+  ]
+}
+JSON
+
+cat > "$DEP_DIR/.gembaflow-overrides" <<'OV'
+.agents/plugins/athena-flow/skills/kept-by-override/
+OV
+
+echo "Old /post-mortem" > "$DEP_DIR/.agents/plugins/athena-flow/skills/post-mortem/SKILL.md"
+echo "Obsolete skill" > "$DEP_DIR/.agents/plugins/athena-flow/skills/obsolete-skill/SKILL.md"
+echo "Kept override skill" > "$DEP_DIR/.agents/plugins/athena-flow/skills/kept-by-override/SKILL.md"
+echo "Should stay when replacement absent" > "$DEP_DIR/.agents/plugins/athena-flow/skills/missing-target-rename/SKILL.md"
+echo "Fork custom skill" > "$DEP_DIR/.agents/plugins/athena-flow/skills/custom-skill/SKILL.md"
+echo "Product PRD" > "$DEP_DIR/docs/PRODUCT-REQUIREMENTS.md"
+
+mkdir -p "$WORK_DIR/dep-upstream/vibeacademy-gembaflow-release/.agents/plugins/gembaflow-flow/skills/retro"
+cat > "$WORK_DIR/dep-upstream/vibeacademy-gembaflow-release/.agents/plugins/gembaflow-flow/skills/retro/SKILL.md" <<'MD'
+---
+name: retro
+description: "Sailboat retro"
+---
+Replacement /retro skill.
+MD
+
+cat > "$WORK_DIR/dep-upstream/vibeacademy-gembaflow-release/.gembaflow-deprecations.json" <<'JSON'
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "path": ".agents/plugins/gembaflow-flow/skills/post-mortem",
+      "action": "rename",
+      "replacedBy": ".agents/plugins/gembaflow-flow/skills/retro",
+      "reason": "Renamed /post-mortem to /retro"
+    },
+    {
+      "path": ".agents/plugins/gembaflow-flow/skills/obsolete-skill",
+      "action": "remove",
+      "reason": "Retired upstream"
+    },
+    {
+      "path": ".agents/plugins/gembaflow-flow/skills/kept-by-override",
+      "action": "remove",
+      "reason": "Should be skipped because overridden"
+    },
+    {
+      "path": ".agents/plugins/gembaflow-flow/skills/missing-target-rename",
+      "action": "rename",
+      "replacedBy": ".agents/plugins/gembaflow-flow/skills/does-not-exist",
+      "reason": "Missing replacement must skip deletion"
+    },
+    {
+      "path": "docs/PRODUCT-REQUIREMENTS.md",
+      "action": "remove",
+      "reason": "Outside syncDirectories must never be removed"
+    }
+  ]
+}
+JSON
+
+tar -czf "$WORK_DIR/dep-upstream.tar.gz" -C "$WORK_DIR/dep-upstream" vibeacademy-gembaflow-release
+
+pushd "$DEP_DIR" >/dev/null
+git init >/dev/null
+git -c user.name=test -c user.email=t@t.invalid add .
+git -c user.name=test -c user.email=t@t.invalid commit -m "init dep" >/dev/null
+git init --bare "$WORK_DIR/dep-origin.git" >/dev/null
+git remote add origin "$WORK_DIR/dep-origin.git"
+git push -u origin HEAD >/dev/null
+
+if TEST_PD1_TARBALL="$WORK_DIR/dep-upstream.tar.gz" \
+   TEST_PD1_PR_BODY="$WORK_DIR/dep-pr-body.md" \
+   PATH="$WORK_DIR/pd1-bin:$PATH" \
+   bash scripts/template-sync.sh > "$WORK_DIR/dep-run.log" 2>&1; then
+
+  if [ -f ".agents/plugins/athena-flow/skills/retro/SKILL.md" ] \
+     && [ ! -e ".agents/plugins/athena-flow/skills/post-mortem" ]; then
+    pass "11: renamed skill replaced old post-mortem dir under athena-flow"
+  else
+    cat "$WORK_DIR/dep-run.log"
+    fail "11: expected skills/retro present and skills/post-mortem removed"
+  fi
+
+  if [ ! -e ".agents/plugins/athena-flow/skills/obsolete-skill" ]; then
+    pass "11: removed obsolete-skill inside syncDirectories"
+  else
+    fail "11: obsolete-skill was not removed"
+  fi
+
+  if [ -f ".agents/plugins/athena-flow/skills/kept-by-override/SKILL.md" ]; then
+    pass "11: overridden deprecated skill preserved"
+  else
+    fail "11: overridden deprecated skill was deleted"
+  fi
+
+  if [ -f ".agents/plugins/athena-flow/skills/missing-target-rename/SKILL.md" ]; then
+    pass "11: rename with missing replacement target was safely skipped"
+  else
+    fail "11: rename deleted source despite missing replacement"
+  fi
+
+  if [ -f "docs/PRODUCT-REQUIREMENTS.md" ]; then
+    pass "11: deprecated path outside syncDirectories/user-content preserved"
+  else
+    fail "11: file outside syncDirectories was deleted"
+  fi
+
+  if [ -f ".agents/plugins/athena-flow/skills/custom-skill/SKILL.md" ]; then
+    pass "11: fork-owned custom skill preserved"
+  else
+    fail "11: fork-owned custom skill deleted"
+  fi
+
+  if grep -q "Deprecated framework paths removed:" "$WORK_DIR/dep-pr-body.md" \
+     && grep -q "athena-flow/skills/post-mortem" "$WORK_DIR/dep-pr-body.md"; then
+    pass "11: PR body documents removed deprecated paths"
+  else
+    fail "11: PR body missing deprecation summary"
+  fi
+else
+  cat "$WORK_DIR/dep-run.log"
+  fail "11: template-sync.sh exited non-zero"
+fi
+popd >/dev/null
+
 echo "Results: ${TESTS_PASSED} passed, ${TESTS_FAILED} failed"
 if [ "$TESTS_FAILED" -gt 0 ]; then
   exit 1

@@ -22,7 +22,31 @@ if [ ! -f "$MANIFEST" ]; then
 fi
 
 INSTALLED_AT=$(jq -r '.installedAt // empty' "$MANIFEST")
-mapfile -t SYNC_DIRS < <(jq -r '.syncDirectories[]? // empty' "$MANIFEST")
+UPSTREAM_PLUGIN_DIR=".agents/plugins/gembaflow-flow"
+PLUGIN_DIR=$(jq -r '(.pluginDir // "") | gsub("^\\./|/+$"; "")' "$MANIFEST")
+if [ -z "$PLUGIN_DIR" ]; then
+  PLUGIN_NAME=$(jq -r '.pluginName // ""' "$MANIFEST")
+  if [ -n "$PLUGIN_NAME" ] && [ "$PLUGIN_NAME" != "null" ]; then
+    PLUGIN_DIR=".agents/plugins/${PLUGIN_NAME}"
+  else
+    PLUGIN_DIR="$UPSTREAM_PLUGIN_DIR"
+  fi
+fi
+
+mapfile -t RAW_SYNC_DIRS < <(jq -r '.syncDirectories[]? // empty' "$MANIFEST")
+declare -a SYNC_DIRS=()
+for d in "${RAW_SYNC_DIRS[@]}"; do
+  d="${d#./}"
+  d="${d%/}"
+  if [ "$PLUGIN_DIR" != "$UPSTREAM_PLUGIN_DIR" ]; then
+    if [ "$d" = "$UPSTREAM_PLUGIN_DIR" ]; then
+      d="$PLUGIN_DIR"
+    elif [[ "$d" == "$UPSTREAM_PLUGIN_DIR/"* ]]; then
+      d="${PLUGIN_DIR}/${d#"$UPSTREAM_PLUGIN_DIR/"}"
+    fi
+  fi
+  SYNC_DIRS+=("$d")
+done
 
 if [ "${#SYNC_DIRS[@]}" -eq 0 ]; then
   echo "SKIP: $MANIFEST has no syncDirectories." >&2

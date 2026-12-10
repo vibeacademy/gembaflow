@@ -66,16 +66,52 @@ The workflow runs the same sync script and opens a pull request.
 2. It compares your local version (from `.gembaflow-version`) to the latest.
 3. If an update is available, it downloads the release and copies only the
    directories listed in `syncDirectories` (inside `.gembaflow-version`):
-   - `.claude/agents`
-   - `.claude/commands`
-   - `.claude/hooks`
-   - `.claude/skills`
+   - `.agents/plugins/gembaflow-flow` (or your fork's mapped `pluginDir` / `pluginName`)
    - `features`
    - `scripts`
    - `starters`
-4. It creates a branch (`gembaflow-sync/v{VERSION}`), commits the changes,
+4. It applies any upstream `.gembaflow-deprecations.json` removals or renames
+   inside `syncDirectories` (skipping anything listed in `.gembaflow-overrides`).
+5. It creates a branch (`gembaflow-sync/v{VERSION}`), commits the changes,
    and opens a pull request.
-5. Your `.gembaflow-version` file is updated with the new version number.
+6. Your `.gembaflow-version` file is updated with the new version number.
+
+### Custom Workspace Plugin Directories (`pluginDir` / `pluginName`)
+
+Downstream forks that rename `.agents/plugins/gembaflow-flow` (for example,
+`.agents/plugins/athena-flow` or `.agents/plugins/vibeacademy-flow`) can set
+`"pluginName"` (or exact relative `"pluginDir"`) in `.gembaflow-version`:
+
+```json
+{
+  "version": "2.0.0",
+  "pluginName": "athena-flow",
+  "syncDirectories": [
+    ".agents/plugins/athena-flow",
+    "features",
+    "scripts",
+    "starters"
+  ]
+}
+```
+
+Both `scripts/template-sync.sh` and `scripts/audit-local-customizations.sh` map
+upstream `.agents/plugins/gembaflow-flow/*` paths onto your configured plugin
+directory while keeping fork-owned custom skills intact. Add
+`<pluginDir>/plugin.json` (and any fork-specific rules or skills) to
+`.gembaflow-overrides` to preserve fork metadata across upgrades.
+
+### Deprecated and Renamed Framework Paths
+
+When an upstream release renames or retires framework files inside
+`syncDirectories`, it records them in `.gembaflow-deprecations.json`. On the
+next `/upgrade`:
+
+- Paths marked `remove` or `rename` are removed from synced directories once
+  the replacement path (for `rename`) exists.
+- Paths covered by `.gembaflow-overrides`, paths outside `syncDirectories`, and
+  fork-owned custom skills not named in `.gembaflow-deprecations.json` are
+  always left untouched.
 
 **Your code is safe.** Application code (`app/`, `__tests__/`), product docs
 (`PRODUCT-REQUIREMENTS.md`, `PRODUCT-ROADMAP.md`), deployment config
