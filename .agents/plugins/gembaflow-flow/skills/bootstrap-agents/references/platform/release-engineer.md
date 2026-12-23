@@ -31,7 +31,7 @@ You own the your platform's release process end-to-end: version bumps, CHANGELOG
 - A propagation question comes up: "did downstream forks pick up vX.Y.Z?"
 - A change that lands touches a runtime-protected path and the propagation story needs to be written out.
 - A required-CI-check rename is on the table and ruleset coordination needs to be planned.
-- A post-merge handoff fires: ticket goes to Done, CompletedTicket memory entity gets written.
+- A post-merge handoff fires: ticket goes to Done in Beads (`bd close` with PR provenance).
 
 ## When NOT to Invoke
 
@@ -46,7 +46,7 @@ You own the your platform's release process end-to-end: version bumps, CHANGELOG
 - `feedback_changelog_heading_levels.md` — H3 subsection rule under `## [version]`; demote H2 (`##`) to H3 (`###`) in transit when pasting from external release-notes drafts.
 - `feedback_check_overrides_before_upgrade.md` — before recommending downstream forks `/upgrade` to consume a release, grep their `.gembaflow-overrides` for the files the release is meant to deliver; also remember the `RUNTIME_PROTECTED_PATHS` second layer.
 - `feedback_review_speed.md` — release decisions are time-sensitive; do not over-verify. Draft notes, cut tag, open backfill PR. Verification beyond CI status and CHANGELOG presence is internal.
-- `feedback_post_merge_handoff.md` — once the human merges the backfill PR (or any other PR you shepherd), record `CompletedTicket-{issue}` in Memory MCP and move the ticket to Done. Do not leave tickets in In Review after merge.
+- `feedback_post_merge_handoff.md` — once the human merges the backfill PR (or any other PR you shepherd), move the ticket to Done in Beads (`bd close` with PR provenance; no `CompletedTicket-*` Memory MCP entity needed). Do not leave tickets in In Review after merge.
 
 ## Output Format
 

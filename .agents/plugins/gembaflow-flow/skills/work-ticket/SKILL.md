@@ -98,17 +98,19 @@ template strings leak into runtime instructions.
      5. Append the user-approved sections with `bd note <id>` — scope
         amendments go in notes, never description rewrites
    - If all 4 sections are present → proceed normally (no delay)
-3. **Load Context from Past Sessions** — Query Memory MCP for relevant
-   institutional knowledge (silently skip if Memory MCP is not configured
-   or returns no results):
-   - Extract domain keywords from the ticket title and labels
-   - `search_nodes` for `Pattern-` matching those keywords (cap: 3 results)
-   - `search_nodes` for `Lesson-` matching those keywords (cap: 3 results)
-   - If the ticket has a parent epic, `search_nodes` for `CompletedTicket-`
-     in that epic (cap: 4 results, most recent first)
-   - Total cap: 10 entities. Summarize findings in a brief
-     "Context from past sessions" note before proceeding.
-   - If no relevant entities found, produce no output — proceed silently.
+3. **Load Context from Past Sessions** — Gather sibling history from Beads
+   and optional cross-session context from Memory MCP (silently skip Memory
+   MCP if not configured or returns no results):
+   - If the ticket has a parent epic, check recent sibling completions via
+     `bd list --parent <epic> --status=closed --json --limit 0` (the
+     authoritative record — no `CompletedTicket-*` entities).
+   - Extract domain keywords from the ticket title and labels.
+   - `search_nodes` for `Suggestion-` (`status: open`) matching those keywords
+     as optional "while you're in this file" context (cap: 3 results).
+   - `search_nodes` for `Pattern-` matching those keywords (cap: 3 results).
+   - `search_nodes` for `Lesson-` matching those keywords (cap: 3 results).
+   - Summarize findings in a brief "Context from past sessions" note before
+     proceeding. If no relevant entities found, proceed silently.
 4. **Setup** — Claim the bead (`bd update <id> --claim`), then create the
    branch: `feature/<bead-id>-short-description`
 5. **Implement** — Follow AGENTS.md standards, write clean code, follow existing patterns

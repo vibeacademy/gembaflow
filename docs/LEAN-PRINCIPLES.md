@@ -17,7 +17,7 @@ is a way that code generation decouples from value delivery.
 |---------------------|----------------|--------------------------|
 | Inventory | Partially Done Work | Pull system, WIP limits, one-ticket-at-a-time |
 | Overproduction | Extra Features | PM/PO gate, scope lock, feature evaluation |
-| Extra Processing | Relearning | Memory MCP, 4 Power Sections, session journals |
+| Extra Processing | Relearning | Beads + git, plugin rules, optional Memory MCP, `/retro` |
 | Transportation | Handoffs | Structured interfaces, review templates, account hooks |
 | Waiting | Delays | Pull-based Ready column, pre-push lint hooks, bot accounts |
 | Motion | Task Switching | Single-piece flow, focused agent sessions |
@@ -93,9 +93,10 @@ because the agent does not know what it does not know.
 
 | Practice | How it helps |
 |----------|-------------|
-| Memory MCP entities | `CompletedTicket`, `PatternDiscovered`, `LessonLearned` persist across sessions |
+| Beads + git history | Authoritative record of completed work, rulings (`bd note`), and optional `bd remember` |
+| Memory MCP entities (optional) | `ReviewSuggestion`, `PatternDiscovered`, `LessonLearned`, `FeatureDecision` persist across sessions/repos |
 | 4 Power Sections in tickets | Front-loads context so the agent does not rediscover it |
-| `/log-session` | Captures institutional knowledge after each work session |
+| `/retro` and `/plan-iteration` | Captures retrospective insights, promotes recurring suggestions, and shapes upcoming waves |
 | Progressive refinement (bootstrap phases) | Builds cumulative context that compounds |
 | CLAUDE.md and agent configs | Persistent project context loaded every session |
 | Conventional commits | Scannable history — no need to re-read code to understand what changed |
@@ -250,7 +251,7 @@ of multiple practices:
   **reviewer agent** (waiting) = handoffs are fast, lossless, and
   quality-verified.
 
-- **Memory MCP** (relearning) + **session journals** (relearning) +
+- **Beads + plugin rules + optional Memory MCP** (relearning) + **`/retro` / `/plan-iteration`** (relearning) +
   **progressive refinement** (relearning) = institutional knowledge
   compounds instead of evaporating.
 

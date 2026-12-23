@@ -409,10 +409,11 @@ A ticket is done when:
 
 ## MCP Servers
 
-Agents require two MCP servers: `memory` (persistent context) and
-`sequential-thinking` (structured reasoning). GitHub operations (PRs,
-reviews) use the `gh` CLI, and work-item tracking uses the local `bd`
-CLI — neither needs an MCP server.
+Agents use `sequential-thinking` (structured reasoning) and an optional
+machine-local `memory` MCP server (persistent cross-session `ReviewSuggestion`,
+`Pattern-*`, `Lesson-*`, and `Decision-*` graph; see `docs/MEMORY-ARCHITECTURE.md`).
+GitHub operations (PRs, reviews) use the `gh` CLI, and work-item tracking uses
+the local `bd` CLI — neither needs an MCP server.
 See [README.md > MCP Servers](../README.md#mcp-servers-required)
 for setup instructions and the `.mcp.json` configuration.
 

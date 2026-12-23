@@ -324,12 +324,25 @@ Runs automatically after a BDD PASS in both `--checkpoint` and full mode unless 
    `bd`, have it return its full verdict body and `bd` verdict commands so
    you (the orchestrator) post the PR review/comment (`gh auth switch` to
    reviewer first) and apply the `bd` verdict label.
-4. On **GO**: tell the operator the PR is ready for a human merge with
+4. **Log non-blocking Suggestions (on GO or NO-GO):** if `epic-reviewer`'s
+   review includes a non-empty `### Suggestions (non-blocking)` section, route
+   each item per `.agents/plugins/gembaflow-flow/skills/project-memory/references/sop-review-suggestions-to-memory.md`:
+   when `"reviewSuggestionsTarget"` is `"memory"` (default) and Memory MCP is
+   available, log `polish`/`refactor` suggestions as topic-keyed
+   `Suggestion-<domain>-<short-name>` (`ReviewSuggestion`,
+   `origin: <repo> · YYYY-MM-DD · /validate-epic`,
+   `originated_in -> Project-<repo>`), deduplicating first and promoting
+   `hardening`/security or `>= 2`-hit items to backlog beads (`bd create`) with
+   paired `delete_observations("status: open")` + `add_observations("status: promoted:<id>")`.
+   When `"reviewSuggestionsTarget": "beads"` or Memory MCP is unavailable, file
+   backlog beads via `bd create` (or `/review-to-tickets <PR>`). List logged
+   entities and promoted beads in the final summary.
+5. On **GO**: tell the operator the PR is ready for a human merge with
    **rebase-merge or merge commit** (not squash), and that re-running
    `/validate-epic <epic>` after the merge closes the beads. The preview stays
    up for their own look; Render deletes it when the PR closes (or when the
    `[render preview]` title tag is removed).
-5. On **NO-GO**: show the Required changes grouped by bead and ask the
+6. On **NO-GO**: show the Required changes grouped by bead and ask the
    operator per group (ask_question), with the same options as 5a minus
    "Environment flake", plus **Disagree (override)**: record the operator's
    reason with `bd note <epic> "Operator override (NO-GO): <reason>"` and

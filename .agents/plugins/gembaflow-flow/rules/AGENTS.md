@@ -3,6 +3,7 @@
 Durable lessons, patterns, and formatting preferences live in `.agents/plugins/gembaflow-flow/skills/project-memory/references/`:
 
 - **Chat output format** (`feedback-chat-output-format.md`) — always format PRs and web URLs as clickable Markdown links (never backticks); omit `Result:` endmatter blocks in direct operator chat replies (keep `Result:` blocks only for subagent handoffs).
+- **Review suggestions to memory** (`sop-review-suggestions-to-memory.md`) — by default (`"reviewSuggestionsTarget": "memory"` in `.gembaflow-config.json`), log non-blocking `/deliver` `DEFER` rulings and `pr-reviewer` / `epic-reviewer` `Suggestions` to Memory MCP as topic-keyed `Suggestion-<domain>-<short-name>` (`ReviewSuggestion`) entities linked via `originated_in -> Project-<repo>`. Keep `bd create` for `hardening`/security findings, stuck-bead deferred `ACTION`s, `>= 2` recurrence promotions, `"reviewSuggestionsTarget": "beads"`, or unavailable Memory MCP; close resolved/promoted/dismissed entities with paired `delete_observations("status: open")` + `add_observations("status: ...")`.
 
 ## Terminal Approval Ergonomics (Always-Allow Friendly)
 

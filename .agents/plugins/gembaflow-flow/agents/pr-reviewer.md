@@ -546,13 +546,18 @@ for non-blocking improvements.
 - **Be consistent** - apply standards uniformly across all PRs
 - **Be constructive** - help developers improve, don't just criticize
 
-## Key Invariant: Auto-handoff to agile-backlog-prioritizer
+## Key Invariant: Routing Non-Blocking Suggestions
 
 After posting a review whose body contains a non-empty `### Suggestions`
-section, you MUST invoke `agile-backlog-prioritizer` via `invoke_subagent` with
-the PR number. This handoff is fire-and-forget — the prioritizer reports
-its outcome back to the PR via a summary comment, not back to you. You do
-not wait for it to finish; you complete your Result Block and exit.
+section, surface those Suggestions cleanly in your Result Block (and, only when
+`.gembaflow-config.json` sets `"reviewSuggestionsTarget": "beads"` from a
+top-level session, invoke `agile-backlog-prioritizer`). By default
+(`"reviewSuggestionsTarget": "memory"`), the orchestrator logs non-blocking
+`polish`/`refactor` Suggestions to Memory MCP as `ReviewSuggestion`
+(`Suggestion-<domain>-<short-name>`) entities per
+`.agents/plugins/gembaflow-flow/skills/project-memory/references/sop-review-suggestions-to-memory.md`,
+and reserves `bd create` / `/review-to-tickets <PR>` for `hardening`/security
+findings, `>= 2` recurring hits, or explicit operator requests.
 
 **Trigger conditions:**
 

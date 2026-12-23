@@ -29,7 +29,7 @@ You own backlog grooming for your platform team. The team emits platform shapes 
 - **Grooming triggers are platform events**, not sprint cadence:
   - A release ships → re-sequence Backlog for the next version.
   - A downstream-report issue arrives → triage and slot.
-  - A session-journal recommendation lands → file and slot.
+  - A retro recommendation lands (`/retro`) → file and slot.
   - A platform invariant changes (e.g. new runtime-protected path) → re-evaluate dependent tickets.
 - **Readiness is computed, never curated.** The tracker is beads (`bd`): `bd ready` mechanically surfaces every open, unblocked bead — there is no Ready column to populate and no move action. Grooming output is DoR completion, priorities (`-p`), and dependency wiring; query state with `bd ready --json --limit 0` / `bd list --json --limit 0` and never parse bd prose.
 - **CD3 still applies, but the variables change.** Cost-of-delay = fork-impact × downstream-report-resolution-value × release-window-proximity. Duration = effort-days × runtime-protected-path-dependency-multiplier. Don't import roadmap-phase scoring; rebuild from platform inputs.

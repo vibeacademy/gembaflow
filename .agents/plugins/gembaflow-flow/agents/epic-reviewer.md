@@ -71,8 +71,9 @@ consequences of one.
 7. **Commit history**: one commit per `/deliver` run, each with a `Bead:`
    trailer (a reworked bead has more than one), conventional subjects, no
    stray fixup or WIP commits, no commit without a `Bead:` trailer other than
-   `chore(beads)` tracker syncs and `docs(journal)` session journals (out of
-   bead scope; `docs/EPIC-BRANCH-WORKFLOW.md` "Session journals ride along"). The history must
+   `chore(beads)` tracker syncs, `docs(reports)` retro/iteration reports, and
+   legacy `docs(journal)` commits (out of bead scope;
+   `docs/EPIC-BRANCH-WORKFLOW.md` "Reports ride along"). The history must
    survive a rebase-merge (never squash).
 8. **Deferred work**: list beads created with DEFER during `/deliver`. Is
    any of them actually needed for this epic to be safe to ship? If so, that

@@ -1,4 +1,17 @@
 {
   "schemaVersion": 1,
-  "entries": []
+  "entries": [
+    {
+      "action": "rename",
+      "path": ".agents/plugins/gembaflow-flow/skills/log-session",
+      "replacedBy": ".agents/plugins/gembaflow-flow/skills/retro",
+      "reason": "Retired /log-session (superseded by /retro, /plan-iteration, and Beads; upstream reflection moved into /retro)"
+    },
+    {
+      "action": "rename",
+      "path": ".agents/plugins/gembaflow-flow/skills/validate-memory",
+      "replacedBy": ".agents/plugins/gembaflow-flow/skills/prune-memory",
+      "reason": "Retired /validate-memory and CompletedTicket-* entities (Beads bd + git log are the sole record of completed work)"
+    }
+  ]
 }

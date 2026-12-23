@@ -164,7 +164,7 @@ Content **outside** markers in hybrid files is user-owned. Content
 
 | Path | Category | Rationale | Update Behavior |
 |------|----------|-----------|-----------------|
-| `reports/**` | user-content | Session journals and audit reports | Never touch |
+| `reports/**` | user-content | Retro, iteration, and audit reports (plus legacy session journals) | Never touch |
 
 ---
 

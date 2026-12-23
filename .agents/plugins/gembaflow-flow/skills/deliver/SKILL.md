@@ -63,8 +63,9 @@ In trunk mode pass `epic: none` to `bead-worker`, `bead-reviewer` and
      NO-GO review also works: treat the review's required changes as ACTION
      items and start at step 2a in `remediate` mode with `round = 1`; the
      fix lands as a new commit on the same branch and PR. `--resume` skips the claim and the clean-tree check but
-     still runs step 5's journal commit (stage only `reports/session-journals/`
-     paths) before step 7 records `BASE`. Read the
+     still runs step 5's report ride-along commit (stage only `reports/retros/`,
+     `reports/iterations/`, or legacy `reports/session-journals/` paths) before
+     step 8 records `BASE`. Read the
      bead notes: if the latest `/deliver round <n> rulings` note has ACTION
      items, start at step 2a in `remediate` mode with those items, the
      operator decisions noted after it, and `round = <n> + 1`. With no
@@ -95,14 +96,14 @@ In trunk mode pass `epic: none` to `bead-worker`, `bead-reviewer` and
    - Otherwise create it from fresh `main`:
      `git fetch origin && git switch -c epic/<epic>-<slug> origin/main`, with
      `<slug>` a 2-5 word kebab-case summary of the epic title.
-5. **Journals, then clean tree.** First commit any pending session journals
-   on this branch as their own `docs(journal)` commit, per
-   `docs/EPIC-BRANCH-WORKFLOW.md` § "Session journals ride along" (not a
-   bead commit; it precedes `BASE`). Then `git status --porcelain` may show
-   only `.beads/issues.jsonl` and `.beads/interactions.jsonl` (bd's
-   auto-exports; the committed `.beads/` files are listed in
-   `docs/BEADS.md`). Anything else, including any other `.beads/` file:
-   stop and show it.
+5. **Reports ride along, then clean tree.** First commit any pending retro or
+   iteration reports (`reports/retros/`, `reports/iterations/`, or legacy
+   `reports/session-journals/` if present) on this branch as their own
+   `docs(reports)` commit, per `docs/EPIC-BRANCH-WORKFLOW.md` § "Reports ride
+   along" (not a bead commit; it precedes `BASE`). Then `git status --porcelain`
+   may show only `.beads/issues.jsonl` and `.beads/interactions.jsonl` (bd's
+   auto-exports; the committed `.beads/` files are listed in `docs/BEADS.md`).
+   Anything else, including any other `.beads/` file: stop and show it.
 6. **Main-drift pre-check (epic mode).** Before claiming in epic mode, run
    `git fetch origin --quiet` and check `git log HEAD..origin/main --oneline`:
    if `origin/main` has moved ahead and touched files relevant to `<id>`,
@@ -119,7 +120,11 @@ In trunk mode pass `epic: none` to `bead-worker`, `bead-reviewer` and
 
 For `round` = 1, 2, 3:
 
-**a. Worker.** Launch `bead-worker` with: mode (`implement` on round 1,
+**a. Worker.** On round 1, before launching `bead-worker`, call Memory MCP
+`search_nodes` for `Suggestion-` or the bead's touched domain/paths and include
+any matching `status: open` `Project-<repo>` suggestions as optional,
+non-blocking "while you're in this file" context (skip silently if Memory MCP
+is unavailable). Launch `bead-worker` with: mode (`implement` on round 1,
 `remediate` after), bead id, epic id, and in remediate mode the ACTION
 instructions plus every operator decision so far, verbatim. If it reports
 `Status: blocked`, show the reason and stop the run (the bead stays claimed
@@ -149,18 +154,30 @@ orchestrator) update `bd`, run `git`, or prompt the operator.
 - **Rulings note** (every round, before anything else, so `--resume` can
   pick up mid-loop):
   `bd note <id> "/deliver round <n> rulings: verdict <V>. ACTION: <F#: instruction; ...>. DEFER: <F#>. REJECT: <F#: reason>. ESCALATE: <E#>."`
-- **DEFER**: create each new bead now, in the backlog rather than under the
-  epic (a child would hold the epic open). Triage the deferred task's priority
-  on its own severity (`2` for P2 default or `3` for P3 polish — never blindly
-  inherit a `P0`/`P1` parent priority unless the finding itself is critical).
-  In trunk mode use `followup:<id>` in place of `followup:<epic>`:
-  ```bash
-  bd create "<title>" --type=task -p <2|3> --no-inherit-labels \
-    -l "effort:<X>,<the bead's safety:* label>,followup:<epic>" \
-    --deps "discovered-from:<id>" -d "<description>
+- **DEFER**: route per `.agents/plugins/gembaflow-flow/skills/project-memory/references/sop-review-suggestions-to-memory.md`:
+  - **Default (`reviewSuggestionsTarget: "memory"`, `polish` / `refactor`)**:
+    do NOT run `bd create`. Search Memory MCP first (`search_nodes`), append to
+    a matching open `Suggestion-<domain>-<short-name>` via `add_observations` or
+    create a new `ReviewSuggestion` entity linked via
+    `originated_in -> Project-<repo>`, and record the entity name(s) in the
+    `bd note` line below.
+  - **Exceptions (file a backlog bead via `bd create`)**: `hardening` /
+    security / data-integrity findings, stuck-bead deferred `ACTION`s (step 2e),
+    a `Suggestion-*` reaching **2+ occurrences** across separate beads/PRs
+    (when promoted from memory, call `delete_observations` to remove
+    `"status: open"` and `add_observations` to append `"status: promoted:<new-id>"`),
+    `"reviewSuggestionsTarget": "beads"` in `.gembaflow-config.json`, or when
+    Memory MCP is unavailable. Create backlog beads outside the epic (never a
+    child, or it holds the epic open) and triage priority on the finding's own
+    severity (`2` for P2 default or `3` for P3 polish; in trunk mode use
+    `followup:<id>` in place of `followup:<epic>`):
+    ```bash
+    bd create "<title>" --type=task -p <2|3> --no-inherit-labels \
+      -l "effort:<X>,<the bead's safety:* label>,followup:<epic>" \
+      --deps "discovered-from:<id>" -d "<description>
 
-  Deferred from /deliver review of <id>, round <n>." --json
-  ```
+    Deferred from /deliver review of <id>, round <n>." --json
+    ```
 - **REJECT**: no action now; recorded in the summary note (step 3).
 - **ESCALATE**: ask the operator (see "Escalations" below), then record each
   answer: `bd note <id> "Operator decision (round <n>, <E#>): <question> -> <option>. Reason given: <notes or none>"`.
@@ -213,7 +230,7 @@ the worker verbatim.
    or untracked, show it to the operator and ask whether to include it,
    leave it, or stop. Never `git add -A`.
 3. **Summary note.**
-   `bd note <id> "/deliver: <rounds> round(s). Actioned: <n>. Deferred: <new bead ids>. Rejected: <F#: reason; ...>. Escalated: <n> (decisions in notes)."`
+   `bd note <id> "/deliver: <rounds> round(s). Actioned: <n>. Deferred: <new bead ids and/or Suggestion-* entities>. Rejected: <F#: reason; ...>. Escalated: <n> (decisions in notes)."`
 4. **Commit** with a conventional message (`.agents/plugins/gembaflow-flow/skills/commit/SKILL.md`). Start
    from the worker's proposed subject and fix it if needed (no literal
    render-preview tag in the subject; see
@@ -315,32 +332,34 @@ is the same.
    - NO-GO: report the required changes and stop. Rework with
      `/deliver <id> --resume` (see Status above).
 
-   **File the reviewer's Suggestions (any verdict is read, GO or NO-GO).**
-   `pr-reviewer` runs here as a nested subagent, so its own auto-handoff to
-   `agile-backlog-prioritizer` cannot fire (invoke_subagent is unavailable below
-   the orchestrator; see "Known limitation: nested subagent contexts" in
-   `.agents/plugins/gembaflow-flow/agents/agile-backlog-prioritizer.md`). `/deliver` runs at the
-   orchestrator level and closes that gap:
+   **Log or file the reviewer's Suggestions (any verdict, GO or NO-GO).**
+   `pr-reviewer` runs here as a nested subagent without Memory MCP write tools or
+   orchestrator handoff capability. `/deliver` runs at the orchestrator level
+   and routes non-blocking `Suggestions` per
+   `.agents/plugins/gembaflow-flow/skills/project-memory/references/sop-review-suggestions-to-memory.md`:
    - Trigger: the reviewer's Result Block lists Suggestions or recommends a
-     prioritizer handoff. If it does neither, skip silently: no launch and no
-     progress line; the Result Block reports `Follow-ups filed: none`.
-   - Action: launch `agile-backlog-prioritizer` with the PR number, or run
-     `/review-to-tickets <PR>`. The prioritizer's file already carries its
-     posting-safety rules for the summary comment; point to it, do not
-     restate them. `/deliver` never files beads itself.
-   - Re-launching is harmless: the prioritizer's idempotency marker comment
-     makes a second run a no-op when nothing is new (only new findings are
-     filed). A re-review after `--resume` on the same PR may restate a
-     Suggestion; the prioritizer files only findings it judges new, and
-     leftover duplicates are cleaned up in `/groom-backlog`.
-   - Relay the filed bead ids and the scope-impact line in the progress line
-     and Result Block. The follow-ups do not change the verdict handling
-     above, and nothing here merges or closes a bead.
+     prioritizer handoff. If it does neither, skip silently: no writes and no
+     progress line.
+   - Action (default `"reviewSuggestionsTarget": "memory"`): log each
+     non-blocking `polish`/`refactor` Suggestion to Memory MCP as a topic-keyed
+     `Suggestion-<domain>-<short-name>` (`ReviewSuggestion`,
+     `origin: <repo> · YYYY-MM-DD · /deliver`,
+     `originated_in -> Project-<repo>`), searching first to deduplicate and
+     bump occurrences. Do **not** auto-run `/review-to-tickets <PR>` (keep it
+     only as an explicit manual escape hatch or when configured to `"beads"`).
+   - Exceptions (`bd create` / `/review-to-tickets <PR>`): if any Suggestion is
+     `hardening`/security, hits **2+ occurrences** across beads/PRs (closing the
+     entity with paired `delete_observations("status: open")` +
+     `add_observations("status: promoted:<new-id>")`), `"reviewSuggestionsTarget"`
+     is `"beads"`, or Memory MCP is unavailable, file a backlog bead.
+   - Relay logged `Suggestion-*` names (and any promoted bead IDs) in the
+     progress line below. Nothing here merges or closes a bead.
 
-```
+```text
 → Pushed <branch>, opened PR #<N>, labeled <id> in-review + pr:<N>
 → CI green (<k> fix attempt(s)); pr-reviewer verdict: <GO | NO-GO>
-→ Follow-ups filed from reviewer Suggestions: <ids> (<scope-impact line>)   [only when filed]
+→ Reviewer Suggestions logged to Memory MCP: <entity names>   [only when logged]
+→ Follow-ups filed from reviewer Suggestions: <ids> (<scope-impact line>)   [only when promoted/filed]
 ```
 
 ## 4. What next

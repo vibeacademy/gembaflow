@@ -1,374 +1,80 @@
-# Memory Architecture — Agent Institutional Knowledge
+# Memory Architecture — 3-Layer Institutional Knowledge
 
-How gembaflow agents persist, retrieve, and share knowledge across sessions.
-For context engineering principles behind these choices, see
-[CONTEXT-OPTIMIZATIONS.md](CONTEXT-OPTIMIZATIONS.md).
+How Gemba Flow persists, retrieves, and shares knowledge across sessions without duplicating what Beads (`bd`), git, and Antigravity plugin rules already do better. For context-engineering principles behind keeping ambient token cost low, see [CONTEXT-OPTIMIZATIONS.md](CONTEXT-OPTIMIZATIONS.md).
 
 ---
 
-## 1. The Mental Model
+## 1. The 3-Layer Model
 
-Think of an agentic system as an operating system:
+Each type of durable knowledge lives in exactly one authoritative layer:
 
-| OS Concept | Agile-Flow Equivalent | Example |
-|------------|-----------------------|---------|
-| **CPU** | LLM (Claude) | Processes instructions, generates output |
-| **RAM** | Context window | Conversation history, tool results, system prompt |
-| **DISK** | External persistence | GitHub board, Memory MCP, session journals, git history, docs/ |
-| **Memory Controller** | Slash commands + agent protocols | `/log-session`, `/work-ticket`, `/validate-memory`, `/prune-memory`, post-merge recording |
+| Layer | Storage | Best For | Loaded When |
+|-------|---------|----------|-------------|
+| **1. Tracker state (`bd` + git)** | `.beads/embeddeddolt/` + git history | Tickets, epics, dependencies, review rulings (`bd note`), close provenance, shipped SHAs/PRs, and optional repo-local `bd remember` / `bd memories` for single-repo setups without Memory MCP | Queried on demand (`bd show`, `bd list --status=closed`, `git log`) |
+| **2. Procedural rules** | `AGENTS.md`, plugin `rules/`, `skills/`, `docs/` | Deterministic conventions, SOPs, safety boundaries, and formatting preferences | Always loaded (`AGENTS.md`, `rules/`) or on demand (`skills/`, `docs/`) |
+| **3. Shared Memory MCP (optional)** | Machine-local JSONL (`MEMORY_FILE_PATH` outside repo) | Cross-session / cross-repo `ReviewSuggestion` parking lot, `Pattern-*`, `Lesson-*`, `Decision-*`, `Trend-*`, and `Project-*` anchors | Zero ambient token cost; queried via `search_nodes` |
 
-**RAM is fast but volatile.** Everything in the context window disappears
-when the session ends. If knowledge must survive a session boundary, it must
-be written to DISK before the session closes.
-
-**RAM is finite.** The context window has a hard token limit. Every token
-loaded competes for attention (see
-[CONTEXT-OPTIMIZATIONS.md](CONTEXT-OPTIMIZATIONS.md) for why this matters).
-Memory architecture must be selective — store what cannot be rederived, not
-everything that was observed.
-
-**The Memory Controller decides what moves between RAM and DISK.** Slash
-commands and agent protocols define when and how knowledge is persisted.
-Without explicit write instructions, knowledge stays in RAM and is lost.
+If a fact can be derived from `bd` or `git log`, do **not** copy it into Memory MCP. If a convention must hold reliably on every turn, promote it out of Memory MCP into `AGENTS.md` or plugin `rules/`.
 
 ---
 
-## 2. Four Memory Types
+## 2. Shared Graph Storage & Provenance Convention
 
-Agile-flow's persistence mechanisms map to four cognitive memory types.
+Do **not** commit an unconfigured `"memory"` entry (`npx -y @modelcontextprotocol/server-memory` without `MEMORY_FILE_PATH`) into repo `.mcp.json`: `npx` cache upgrades can silently isolate or wipe the graph across sessions. Instead, configure Memory MCP **machine-locally** (for example, in a shared personal Antigravity plugin) with `MEMORY_FILE_PATH` pointing to a durable JSONL file outside this repository.
 
-### Working Memory (RAM — context window)
+When multiple repositories (or harnesses such as Antigravity and Claude Code) share one graph, every newly created entity MUST follow these provenance rules:
 
-| Attribute | Value |
-|-----------|-------|
-| **What it stores** | Current task context: ticket body, file contents, tool results, conversation history |
-| **Where it lives** | LLM context window |
-| **Who reads/writes** | Every agent, every session — automatic |
-| **Lifespan** | Single session only |
-
-Working memory is managed by Claude Code's context system. Agents do not
-need to explicitly manage it, but should be aware that it is finite and
-volatile. The context engineering principles in CONTEXT-OPTIMIZATIONS.md
-exist to maximize the useful capacity of working memory.
-
-### Episodic Memory (what happened)
-
-| Attribute | Value |
-|-----------|-------|
-| **What it stores** | Session-specific events: tickets delivered, challenges encountered, decisions made |
-| **Where it lives** | `reports/session-journals/YYYY-MM-DD.md` (git-tracked) |
-| **Who reads/writes** | Written by `/log-session`; read by any agent or human reviewing history |
-| **Lifespan** | Permanent (committed to git) |
-
-Episodic memory captures the narrative of each work session. It answers
-"what happened on this date?" — which tickets moved, what broke, what
-workarounds were applied.
-
-**Write path:** The `/log-session` command captures tickets delivered,
-challenges and mitigations, insights and learnings, and metrics. It writes
-a structured journal to `reports/session-journals/`.
-
-**Read path:** Agents or humans read journals via git. Useful for
-understanding the history behind a decision or debugging a recurring issue.
-
-### Semantic Memory (what we know)
-
-| Attribute | Value |
-|-----------|-------|
-| **What it stores** | Facts, patterns, and relationships: completed tickets, review observations, feature dependencies, strategic decisions |
-| **Where it lives** | Memory MCP server (graph database) |
-| **Who reads/writes** | All four agents read and write via MCP tools |
-| **Lifespan** | Persistent across sessions until explicitly deleted |
-
-Semantic memory is the agent team's shared knowledge graph. It stores
-structured facts that any agent can query.
-
-**Entity types and naming conventions:**
-
-All agents must follow these conventions when creating Memory MCP entities.
-Consistent naming is critical because Memory MCP uses keyword search, not
-embeddings — retrieval quality depends entirely on predictable entity names.
-
-**Canonical entity types.** Reuse the observed types below instead of inventing new
-ones (for example, always use `LessonLearned`, never `Lesson`):
-
-| Entity Type | Convention | Example | Created By |
-|-------------|-----------|---------|------------|
-| CompletedTicket | `CompletedTicket-{bead-id}` | `CompletedTicket-gf-abc` | Worker, `/validate-memory` |
-| ReviewObservation | `Review-PR-{pr-number}` | `Review-PR-150` | PR Reviewer, Epic Reviewer |
-| PatternDiscovered | `Pattern-{domain}-{short-name}` | `Pattern-auth-jwt-refresh` | Worker, `/log-session` |
-| LessonLearned | `Lesson-{domain}-{short-name}` | `Lesson-db-n-plus-one-fix` | Worker, `/log-session` |
-| FeatureDecision | `Decision-{feature-name}` | `Decision-social-login` | Product Manager |
-| PrioritizationLogic | `Prioritization-{epic-name}` | `Prioritization-onboarding-flow` | Backlog Prioritizer |
-| QualityTrend | `Trend-{topic}` | `Trend-test-coverage-gaps` | PR Reviewer |
-| Project | `Project-{repo-short-name}` | `Project-my-app` | Bootstrap / operator |
-
-### Shared Graph Storage & Provenance Convention
-
-Do **not** commit an unconfigured `"memory"` entry (`npx -y @modelcontextprotocol/server-memory`
-without `MEMORY_FILE_PATH`) into repo `.mcp.json`: `npx` cache upgrades can
-silently isolate or wipe the graph across sessions. Instead, configure the
-Memory MCP server **machine-locally** (for example in a shared personal
-Antigravity plugin) with `MEMORY_FILE_PATH` pointing at a durable JSONL file
-outside this repo.
-
-When multiple repos on the same machine share one graph, every newly created
-entity MUST follow these provenance rules:
-
-1. **`search_nodes` first:** check whether an equivalent `Pattern-*` /
-   `Lesson-*` already exists before creating a duplicate.
-2. **Origin stamp (`origin:`):** append a final observation at creation time:
-   `origin: <repo> · YYYY-MM-DD · <writer>` (for example
-   `origin: my-app · 2026-12-03 · /log-session`). Validation checks presence of
-   an `origin:` observation anywhere in the list.
-3. **Project anchor (`originated_in`):** create a `Project-{repo}` entity (if
-   not already present) and link every new entity to it via
-   `create_relations` with `relationType: "originated_in"`. That lets queries
-   filter by repo on a shared graph without entity-name collisions.
-
-**The `{domain}` field** should match the ticket's epic label or primary
-domain area (e.g., `auth`, `db`, `ui`, `api`, `infra`, `ci`, `docs`).
-Use lowercase, hyphen-separated words. Keep names short — they are search
-keys, not descriptions. Put descriptive detail in observations instead.
-
-**Relation types:**
-
-Agents use `create_relations` to link entities. Common relations include
-dependency chains (`Feature X` depends on `Feature Y`), justification links
-(`Decision A` justifies `Ticket B`), and pattern associations
-(`PatternDiscovered` relates to `CompletedTicket`).
-
-**MCP tools available:**
-
-| Tool | Purpose | Used By |
-|------|---------|---------|
-| `create_entities` | Store new knowledge | All agents |
-| `add_observations` | Append facts to existing entities | All agents |
-| `create_relations` | Link entities together | Backlog Prioritizer, Product Manager |
-| `search_nodes` | Query by keyword | All agents |
-| `open_nodes` | Retrieve specific entities | All agents |
-
-**Agent-specific usage:**
-
-- **Ticket Worker** — records CompletedTicket, PatternDiscovered, and
-  LessonLearned entities after PR merge
-- **PR Reviewer** — records ReviewObservation and QualityTrend entities
-  after posting reviews
-- **Backlog Prioritizer** — stores prioritization decisions, feature
-  dependencies, and sequencing logic; uses relations to model dependency
-  chains
-- **Product Manager** — stores market research, feature decision rationale,
-  success metrics, and strategic context
-
-### Procedural Memory (how we work)
-
-| Attribute | Value |
-|-----------|-------|
-| **What it stores** | Workflows, conventions, safety rules, formatting standards |
-| **Where it lives** | `CLAUDE.md`, `.claude/agents/*.md`, `.claude/commands/*.md`, `.claude/skills/*.md`, `docs/` |
-| **Who reads/writes** | Written by humans (code review + merge); read by all agents every session |
-| **Lifespan** | Permanent (committed to git, loaded into context on demand) |
-
-Procedural memory is the most heavily used memory type. It defines how
-agents behave — their protocols, constraints, and workflows. Unlike the
-other memory types, procedural memory is loaded directly into working
-memory (RAM) at session start.
-
-**Hierarchy:**
-
-```
-CLAUDE.md                          (loaded every session — universal rules)
-  |
-  +-- .claude/agents/*.md          (loaded when agent is invoked)
-  |
-  +-- .claude/commands/*.md        (loaded when command is invoked)
-  |
-  +-- .claude/skills/*.md          (loaded when skill is referenced)
-  |
-  +-- docs/                        (loaded on demand via tool reads)
-```
-
-**Key design principle:** Procedural memory follows the "one canonical
-location per fact" rule. A convention defined in CLAUDE.md is not repeated
-in agent files. Agent files reference CLAUDE.md for shared rules and
-contain only what is unique to that agent's role.
+1. **`search_nodes` first:** check whether an equivalent entity already exists before creating a duplicate.
+2. **Origin stamp (`origin:`):** append a final observation at creation time: `origin: <repo> · YYYY-MM-DD · <writer>` (for example `origin: my-app · 2026-12-23 · /retro`).
+3. **Project anchor (`originated_in`):** create a `Project-{repo}` entity (if not already present) and link every new entity to it via `create_relations` with `relationType: "originated_in"`. That keeps queries repo-scoped on a shared graph without entity-name collisions.
 
 ---
 
-## 3. Data Flow — A Ticket's Lifecycle Through Memory
+## 3. Canonical Memory MCP Entity Types
 
-This walkthrough traces a single ticket through the memory system from
-session start to the next session.
+Consistent naming is critical because Memory MCP uses keyword search, not embeddings:
 
-### Session Start
+| Entity Type | Naming Convention | Example | Primary Writer / Lifecycle |
+|-------------|-------------------|---------|----------------------------|
+| `ReviewSuggestion` | `Suggestion-{domain}-{short-name}` | `Suggestion-p3-forbidden-secret-keys` | Orchestrator in `/deliver`, `/validate-epic`, `/review-pr` |
+| `PatternDiscovered` | `Pattern-{domain}-{short-name}` | `Pattern-auth-jwt-refresh` | Orchestrator, `/retro` |
+| `LessonLearned` | `Lesson-{domain}-{short-name}` | `Lesson-db-n-plus-one-fix` | Orchestrator, `/retro` |
+| `FeatureDecision` | `Decision-{feature-name}` | `Decision-social-login` | Orchestrator, `/plan-iteration`, PM |
+| `PrioritizationLogic` | `Prioritization-{epic-name}` | `Prioritization-onboarding-flow` | `agile-backlog-prioritizer` |
+| `QualityTrend` | `Trend-{topic}` | `Trend-test-coverage-gaps` | `/retro`, orchestrator |
+| `ReviewObservation` | `Review-PR-{pr-number}` | `Review-PR-150` | Legacy / optional PR-level note (archiveable > 60d) |
+| `Project` | `Project-{repo-short-name}` | `Project-my-app` | Bootstrap / operator |
 
-```
-DISK -> RAM
-  |
-  +-- CLAUDE.md loaded (procedural memory)
-  +-- Agent policy loaded (procedural memory)
-  +-- Command file loaded (procedural memory)
-  +-- /work-ticket step 3: context paging (semantic memory -> RAM)
-      +-- search_nodes for Pattern-* matching ticket keywords (cap: 3)
-      +-- search_nodes for Lesson-* matching ticket keywords (cap: 3)
-      +-- search_nodes for CompletedTicket-* in same epic (cap: 4)
-```
-
-The agent begins with procedural memory in context. When `/work-ticket`
-runs, step 3 ("Load Context from Past Sessions") automatically queries
-semantic memory for relevant patterns, lessons, and prior completed tickets
-related to the current ticket's domain. Results are capped at 10 entities
-to avoid context pollution. This step is silently skipped if Memory MCP
-is not configured or returns no results.
-
-### During Session
-
-```
-RAM (working memory active)
-  |
-  +-- Reads ticket from GitHub board
-  +-- Creates branch, writes code
-  +-- Runs tests, creates PR
-  +-- Tool results accumulate in context
-```
-
-All work happens in working memory. The context window fills with ticket
-content, code diffs, test output, and conversation history. No persistence
-has occurred yet.
-
-### Session End (Post-Merge)
-
-```
-RAM -> DISK
-  |
-  +-- create_entities: CompletedTicket-{issue} (semantic memory)
-  +-- create_entities: Pattern-{domain}-{name} (semantic memory, if applicable)
-  +-- create_entities: Lesson-{domain}-{name} (semantic memory, if applicable)
-  +-- /log-session writes journal (episodic memory)
-  |     +-- Step 3: validates CompletedTicket entities exist
-  |     +-- Step 5: consolidation — proposes LessonLearned/PatternDiscovered
-  |           entities from PR diffs and structured reflection (user confirms)
-  +-- git commit preserves code changes (procedural memory, if conventions changed)
-  +-- Board state updated: ticket -> Done
-```
-
-This is the critical persistence step. `/log-session` now includes two
-safety nets: step 3 validates that CompletedTicket entities were recorded
-(flagging any that were missed), and step 5 extracts additional insights
-via structured reflection on PR diffs and challenges. Both steps require
-user confirmation before writing. Without these explicit writes, everything
-learned during the session is lost.
-
-For on-demand validation outside of `/log-session`, run `/validate-memory`
-to check for missing entities and interactively create them.
-
-### Next Session
-
-```
-DISK -> RAM
-  |
-  +-- search_nodes("CompletedTicket-{issue}") retrieves prior work
-  +-- Session journals available via git for historical context
-  +-- Updated procedural memory reflects any convention changes
-```
-
-The next agent session can retrieve what was learned. The knowledge graph
-provides structured facts; session journals provide narrative context;
-git history provides code-level detail.
+The `{domain}` segment uses lowercase kebab-case matching the subsystem or epic domain (e.g., `auth`, `db`, `ui`, `api`, `ci`, `docs`, `p3`). Keep entity names short search keys; place prose details in observations.
 
 ---
 
-## 4. Retrieval and Write Mechanics
+## 4. `ReviewSuggestion` Lifecycle
 
-### Keyword Search via Memory MCP
+Full operational SOP: `.agents/plugins/gembaflow-flow/skills/project-memory/references/sop-review-suggestions-to-memory.md`.
 
-The `search_nodes` tool performs keyword matching against entity names and
-observations. Effective retrieval depends on consistent naming conventions:
-
-- Entity names use the format `{Type}-{identifier}` (e.g.,
-  `CompletedTicket-141`, `Pattern-repository-pattern`)
-- Observations should include searchable terms: issue numbers, file paths,
-  technology names, pattern names
-- Relations enable graph traversal: "find all tickets that depend on
-  Feature X"
-
-**Search example:**
-
-```json
-{
-  "tool": "mcp__memory__search_nodes",
-  "input": { "query": "authentication" }
-}
-```
-
-Returns all entities with "authentication" in their name or observations.
-
-### Explicit vs. Automatic Writes
-
-| Write Type | Trigger | Example |
-|------------|---------|---------|
-| **Protocol-driven** | Agent policy mandates the write | Ticket Worker records CompletedTicket after merge |
-| **Command-driven** | Slash command includes write step | `/log-session` creates a session journal |
-| **Consolidation-driven** | `/log-session` step 5 proposes entities from PR diffs and reflection | LessonLearned or PatternDiscovered entities proposed after structured reflection |
-| **Validation-driven** | `/validate-memory` or `/log-session` step 3 detects missing entities | Missing CompletedTicket entities created interactively |
-| **Judgment-driven** | Agent decides knowledge is worth preserving | Ticket Worker records a PatternDiscovered when a reusable pattern emerges |
-
-Protocol-driven and command-driven writes are reliable — they happen every
-time. Consolidation-driven and validation-driven writes act as safety nets,
-catching knowledge that would otherwise be lost. Judgment-driven writes
-depend on the agent recognizing that something is worth recording. The
-Memory Schema tables in agent policies provide guidance on what qualifies.
+- **Default toggle:** `.gembaflow-config.json` sets `"reviewSuggestionsTarget": "memory"` (`"memory" | "beads"`). When omitted or `"memory"` (and Memory MCP is available), non-blocking `polish`/`refactor` `DEFER` rulings from `/deliver` and non-blocking `Suggestions` from `pr-reviewer`/`epic-reviewer` are logged to Memory MCP instead of bloating `bd ready`. When `"beads"` or Memory MCP is unavailable, fall back to `bd create` / `/review-to-tickets`.
+- **Mandatory bead exceptions:** `hardening`/security/data-integrity findings, stuck-bead deferred `ACTION`s, and suggestions recurring `>= 2` times across separate beads/PRs still become real backlog beads (`bd create`).
+- **Mandatory paired status transition:** whenever closing, promoting, or dismissing a `ReviewSuggestion`, always call `delete_observations` to remove `"status: open"` **and** `add_observations` to append `"status: resolved:<id>"`, `"status: promoted:<bead-id>"`, or `"status: dismissed"`. Never leave `"status: open"` attached to a terminal status.
+- **Read-back:** `/deliver` checks matching open `Suggestion-*` items before launching `bead-worker` (round 1, non-blocking context); `/retro` and `/plan-iteration` surface `2+`-hit or wave-aligned items for promotion; `/prune-memory` archives `resolved:*`, `promoted:*`, `dismissed`, and single-hit `polish` items older than 60 days.
 
 ---
 
-## 5. Known Gaps and Mitigations
+## 5. Retired Legacy Mechanisms
 
-| Gap | Status | Mitigation |
-|-----|--------|------------|
-| **Memory pruning** | Resolved | `/prune-memory` command with time-decay scoring: episodic entities >60d archived, semantic >90d flagged for review, <30d protected. User confirms before deletion. |
-| **Post-session validation** | Resolved | `/log-session` step 3 validates CompletedTicket entities exist. `/validate-memory` available for on-demand checking and interactive entity creation. |
-| **Keyword search only** | Open | Memory MCP uses exact keyword matching. Mitigated by consistent naming conventions (Section 2) and domain-prefixed entity names. Semantic search depends on future MCP server capabilities. |
-| **Entity naming enforcement** | Resolved | Canonical naming convention table in Section 2 covers all 7 entity types. Agent policy files reference the table. Enforcement is advisory, not automated. |
-| **Cross-session context paging** | Resolved | `/work-ticket` step 3 ("Load Context from Past Sessions") automatically queries for patterns, lessons, and completed tickets matching the current ticket's domain. Capped at 10 entities. |
-| **Backward-move audit trail** | Resolved | PR reviewer posts `**Review result: NO-GO** (PR #N)` summary on the issue (not just PR). Ticket worker checks linked PR review comments before starting implementation on previously-reviewed tickets. |
-| **Insight extraction** | Resolved | `/log-session` step 5 consolidation: reads PR diffs, applies structured reflection questions, proposes up to 5 LessonLearned/PatternDiscovered entities with user confirmation before writing. |
+The following earlier Gemba Flow memory mechanisms have been retired in favor of Beads, `/retro`, `/plan-iteration`, and Antigravity plugin rules (existing historical files and graph entities are never deleted automatically):
+
+| Retired Mechanism | Superseded By | Migration / Retention Note |
+|-------------------|---------------|----------------------------|
+| `/log-session` & mandatory `reports/session-journals/` | `/retro` (`reports/retros/`), `/plan-iteration` (`reports/iterations/`), `bd`, transcripts | Removed via `.gembaflow-deprecations.json`; upstream `[downstream-report]` reflection moved to `/retro` Step 4. Existing `reports/session-journals/*.md` stay untouched as history. |
+| `CompletedTicket-*` entities | `bd list --status=closed --json`, `bd show`, `git log` | No longer created or required. Legacy `CompletedTicket-*` entities remain grandfathered and archiveable in `/prune-memory`. |
+| `/validate-memory` | Beads close provenance (`bd close --reason=...`) | Removed via `.gembaflow-deprecations.json`. |
 
 ---
 
-## 6. Extending the Memory System
+## 6. Pruning & Maintenance
 
-For teams outgrowing the defaults:
+Run `/prune-memory` periodically (see [MAINTENANCE.md](MAINTENANCE.md)):
 
-**Add new entity types.** Define the entity type, naming convention, and
-creation trigger in the relevant agent policy file. Follow the existing
-Memory Schema table format.
-
-**Add new relations.** Use `create_relations` to model domain-specific
-connections. Document the relation types in agent policies so all agents
-use consistent vocabulary.
-
-**Increase retrieval quality.** Write observations with searchable
-keywords. Use consistent naming conventions (see Section 2). Prune stale
-entities periodically with `/prune-memory`.
-
-**Monitor memory health.** Run `/prune-memory` weekly (included in the
-`docs/MAINTENANCE.md` checklist) to review stale entities. Run
-`/validate-memory` after sessions to verify CompletedTicket coverage.
-Look for orphaned entities, inconsistent naming, and excessive observation
-counts that may indicate redundant recording.
-
-**Keep procedural memory lean.** The context engineering principles in
-[CONTEXT-OPTIMIZATIONS.md](CONTEXT-OPTIMIZATIONS.md) apply to memory
-architecture too. Every entity loaded into working memory competes for
-attention. Store what cannot be rederived; reference what can.
-
----
-
-## See Also
-
-- [CONTEXT-OPTIMIZATIONS.md](CONTEXT-OPTIMIZATIONS.md) — Context
-  engineering principles that inform memory design
-- [AGENT-WORKFLOW-SUMMARY.md](AGENT-WORKFLOW-SUMMARY.md) — Complete agent
-  workflow documentation
-- [ARTIFACT-FLOW.md](ARTIFACT-FLOW.md) — How artifacts flow through the
-  system
+- **Archive candidates (confirm before deleting):** `ReviewSuggestion` (`resolved:*`, `promoted:*`, `dismissed`, or single-hit `polish` > 60d), `ReviewObservation` (> 60d), and legacy `CompletedTicket-*` (archiveable anytime in Beads repos).
+- **Review candidates (flag `needs-review`, never auto-delete):** `ReviewSuggestion` (recurring `2+` or `hardening`), `PatternDiscovered`, `LessonLearned`, `FeatureDecision`, and `QualityTrend` older than 90 days. Promote stable, recurring rules into `AGENTS.md` or plugin `rules/`.

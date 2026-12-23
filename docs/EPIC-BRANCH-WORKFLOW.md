@@ -194,32 +194,34 @@ The review loop is the same `bead-worker` → `bead-reviewer` →
 |---|---|---|
 | Branch | `epic/<epic>-*` | `feature/<id>-<slug>` from `origin/main`, never `main` |
 | Blocker check | `scripts/epic-ready.sh` | `bd ready` |
-| DEFER follow-ups | label `followup:<epic>` | label `followup:<id>` |
+| `DEFER` follow-ups | Memory MCP `Suggestion-*` (or `bd` label `followup:<epic>` for exceptions/`"beads"`) | Memory MCP `Suggestion-*` (or `bd` label `followup:<id>` for exceptions/`"beads"`) |
 | After the commit | `committed` + `commit:<sha>` labels, push, stop | push, open PR, `in-review` + `pr:<N>` labels, `bd comment` PR URL, watch CI |
 | Handoff | `/validate-epic`, then `epic-reviewer` | `pr-reviewer` on green CI |
 | Closing | After the epic PR merges | After the PR merges, by the orchestrator/human |
 
 Unchanged in both modes: clean-tree allowance for bd's auto-exports
-(`.beads/issues.jsonl`, `.beads/interactions.jsonl`) and session journals
-(`reports/session-journals/`), explicit staging (never `git add -A`), local
-gates, no `--no-verify`, and no `bd close` by workers.
+(`.beads/issues.jsonl`, `.beads/interactions.jsonl`) and ride-along reports
+(`reports/retros/`, `reports/iterations/`, and legacy `reports/session-journals/`),
+explicit staging (never `git add -A`), local gates, no `--no-verify`, and no
+`bd close` by workers.
 
-## Session journals ride along
+## Reports ride along
 
-`/log-session` writes `reports/session-journals/*.md`, which sit untracked
-between sessions. They would trip the clean-tree check of delivery commands and
-do not merit a separate branch and PR, so they ride along on the next working
-branch going to `main`:
+`/retro` writes `reports/retros/*.md` and `/plan-iteration` writes
+`reports/iterations/*.md` (legacy repos may also have `reports/session-journals/*.md`),
+which can sit untracked between branches. They would trip the clean-tree check
+of delivery commands and do not merit a separate branch and PR, so they ride
+along on the next working branch going to `main`:
 
 - **Who:** `/deliver` (epic and trunk mode), `/validate-epic`, `/work-ticket`,
   and `github-ticket-worker` branch setup.
 - **When:** Right after creating or switching to the working branch, before the
   clean-tree check completes and before recording `BASE` (never on `main`).
-- **What qualifies:** Untracked or modified files under
-  `reports/session-journals/`.
+- **What qualifies:** Untracked or modified files under `reports/retros/`,
+  `reports/iterations/`, or legacy `reports/session-journals/`.
 - **How:** Stage only those paths (never `git add -A`; never edit or delete
-  journal content) and commit them separately as
-  `docs(journal): session journal <YYYY-MM-DD>` (append `-N` if numbered).
+  report content) and commit them separately as
+  `docs(reports): <short description>` (legacy journals may use `docs(journal)`).
   Because this precedes `BASE`, `bead-reviewer` and `review-adjudicator` do not
   review it as part of the bead diff.
 

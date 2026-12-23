@@ -16,7 +16,7 @@ Print the following table to the operator.
 | `/groom-backlog` | Groom beads: DoR, priorities, dependency wiring (`bd ready` is the outcome) |
 | `/work-ticket` | Claim the next ready bead and implement |
 | `/review-pr` | Review PRs for beads labeled in-review |
-| `/review-to-tickets` | Convert review Suggestions into backlog beads |
+| `/review-to-tickets` | Manual escape hatch: convert PR Suggestions into backlog beads |
 | `/board-refresh` | Regenerate the kanban + tech-tree HTML projections from bd state |
 | `/swarm-variants` | Run N parallel implementations of one bead |
 | `/check-milestone` | Check milestone progress |
@@ -35,7 +35,8 @@ Print the following table to the operator.
 | `/report-issue` | Report a bug back to the upstream framework |
 | `/quick-fix` | Skip ticket ceremony for <20-line non-behavioral fixes |
 | `/create-ticket` | File a new bead in the tracker (`bd create`) |
-| `/log-session` | Capture a session journal |
+| `/retro` | Evidence-backed Sailboat retrospective with optional upstream feedback |
+| `/prune-memory` | Review and archive stale Memory MCP entities |
 | `/eli5` | Plain-language summary comment on a bead or PR |
 
 After the table, print one line:
