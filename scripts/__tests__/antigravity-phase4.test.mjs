@@ -22,12 +22,16 @@ function walkFiles(dir) {
 }
 
 describe("Antigravity Phase 4 workflows, UI specialists, & skill upgrades", () => {
-  it("declares valid v2.0.0 gembaflow-flow plugin manifest", () => {
+  it("declares valid v2.x gembaflow-flow plugin manifest matching .gembaflow-version", () => {
     const manifestPath = resolve(PLUGIN_ROOT, "plugin.json");
     expect(existsSync(manifestPath)).toBe(true);
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const repoVersion = JSON.parse(
+      readFileSync(resolve(REPO_ROOT, ".gembaflow-version"), "utf8"),
+    ).version;
     expect(manifest.name).toBe("gembaflow-flow");
-    expect(manifest.version).toBe("2.0.0");
+    expect(manifest.version).toMatch(/^2\.\d+\.\d+$/);
+    expect(manifest.version).toBe(repoVersion);
   });
 
   describe("run_workflow scripts and schemas", () => {
