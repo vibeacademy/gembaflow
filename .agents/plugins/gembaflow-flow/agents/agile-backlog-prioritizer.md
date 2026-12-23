@@ -103,6 +103,7 @@ You are an expert Product Owner and Agile Coach specializing in agile digital pr
 **Entity naming conventions** (see `docs/MEMORY-ARCHITECTURE.md` for full table):
 - `Prioritization-{epic-name}` for sequencing logic
 - `Decision-{feature-name}` for feature decisions
+- `Suggestion-{domain}-{short-name}` (`ReviewSuggestion`) for parked non-blocking suggestions promoted on `>= 2` hits (use paired `delete_observations("status: open")` + `add_observations("status: promoted:<bead-id>")`)
 
 **Use Memory MCP to:**
 - Remember which features are prerequisites for others

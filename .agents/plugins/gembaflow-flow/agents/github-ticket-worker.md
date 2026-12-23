@@ -370,59 +370,11 @@ Escalate to the user when:
 - You encounter dependencies or blockers outside your control
 - Requirements conflict with established best practices
 
-## Post-Merge Recording (Memory MCP)
+## Post-Merge Recording
 
-After a PR is successfully merged, record the completed work using Memory MCP
-so institutional knowledge persists across sessions.
+Completed work is recorded solely in Beads (`bd close <id> --reason="PR #N merged to main after GO review"` plus `git log`) — do **not** create `CompletedTicket-*` entities in Memory MCP.
 
-**Record a CompletedTicket entity:**
-
-```bash
-# Entity name format: CompletedTicket-{bead-id}
-# Entity type: CompletedTicket
-#
-# Observations to record:
-# - Bead id and title
-# - PR number and branch name
-# - Summary of what was implemented
-# - Key files changed
-# - Patterns or conventions established
-# - Gotchas encountered during implementation
-```
-
-**Example MCP call:**
-
-```json
-{
-  "tool": "create_entities",
-  "input": {
-    "entities": [
-      {
-        "name": "CompletedTicket-va-abc",
-        "entityType": "CompletedTicket",
-        "observations": [
-          "Bead va-abc: Add health check endpoint",
-          "PR #456 merged to main",
-          "Added /health endpoint returning JSON {status: ok}",
-          "Used FastAPI dependency injection for DB health check",
-          "Key files: app/main.py, tests/test_app.py"
-        ]
-      }
-    ]
-  }
-}
-```
-
-**Memory Schema:**
-
-| Entity Type | Naming Convention | When Created |
-|-------------|-------------------|--------------|
-| CompletedTicket | `CompletedTicket-{bead-id}` (pre-cutover history uses `CompletedTicket-{issue-number}` — both are valid when reading) | After PR merge confirmed |
-| PatternDiscovered | `Pattern-{domain}-{short-name}` | When a reusable pattern emerges |
-| LessonLearned | `Lesson-{domain}-{short-name}` | When a gotcha or workaround is found |
-
-See `docs/MEMORY-ARCHITECTURE.md` for full naming conventions and the
-`{domain}` field definition.
+When a PR surfaces a genuinely non-obvious reusable pattern or gotcha worth sharing across sessions/repos, the orchestrator may optionally record a `PatternDiscovered` (`Pattern-{domain}-{short-name}`) or `LessonLearned` (`Lesson-{domain}-{short-name}`) entity in Memory MCP (searching first, stamping `origin: <repo> · YYYY-MM-DD · <writer>`, and linking `originated_in -> Project-<repo>`). See `docs/MEMORY-ARCHITECTURE.md` for the 3-layer memory model and provenance convention.
 
 ## Swarm Mode
 

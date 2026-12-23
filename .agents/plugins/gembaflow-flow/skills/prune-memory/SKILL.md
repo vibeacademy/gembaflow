@@ -25,11 +25,13 @@ Stop here.
 Use `read_graph` to retrieve all entities, or iterate with
 `search_nodes` for each entity type:
 
-- `CompletedTicket-*`
+- `ReviewSuggestion` / `Suggestion-*`
 - `ReviewObservation-*` / `Review-PR-*`
 - `PatternDiscovered-*` / `Pattern-*`
 - `LessonLearned-*` / `Lesson-*`
+- `FeatureDecision` / `Decision-*`
 - `QualityTrend-*` / `Trend-*`
+- `CompletedTicket-*` *(legacy, grandfathered from pre-Beads / pre-v2.1 history)*
 
 For each entity, extract the approximate creation date from observations
 (look for date strings, issue numbers that can be cross-referenced, or
@@ -41,9 +43,10 @@ Apply these rules:
 
 | Entity Type | Category | Threshold | Action |
 |-------------|----------|-----------|--------|
-| CompletedTicket, ReviewObservation | Episodic | > 60 days old | Archive candidate |
-| PatternDiscovered, LessonLearned, QualityTrend | Semantic | > 90 days old | Review candidate |
-| Any type | Protected | < 30 days old | Never flag |
+| ReviewSuggestion (`resolved:*`, `promoted:*`, `dismissed`, or single-hit `polish`) | Episodic | > 60 days old (or immediately if `resolved:*`/`promoted:*`/`dismissed`) | Archive candidate |
+| ReviewObservation, legacy CompletedTicket | Episodic | > 60 days old (legacy CompletedTicket can be archived anytime in Beads repos) | Archive candidate |
+| ReviewSuggestion (recurring 2+ or `hardening`), PatternDiscovered, LessonLearned, FeatureDecision, QualityTrend | Semantic | > 90 days old | Review candidate |
+| Any active type (except closed/promoted ReviewSuggestion & legacy CompletedTicket) | Protected | < 30 days old | Never flag |
 
 - **Archive candidates**: Episodic entities past their threshold with no
   `last_verified` observation updated within 30 days.
@@ -128,5 +131,6 @@ Current (no action): {current}
 
 ## Related Commands
 
-- `/validate-memory` — Check for missing CompletedTicket entities
-- `/log-session` — Session journal with memory validation
+- `/retro` — Sailboat retrospective with `ReviewSuggestion` promotion review and optional upstream feedback
+- `/deliver` — Logs non-blocking `DEFER`s / `Suggestions` to Memory MCP and reads back open `Suggestion-*` items
+- `/review-to-tickets` — Manual escape hatch to turn PR Suggestions into backlog beads

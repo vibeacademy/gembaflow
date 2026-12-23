@@ -85,7 +85,7 @@ Post a structured review comment using this format:
 1. [Specific change needed]
 
 ### Suggestions (non-blocking)
-- [Optional improvements]
+- [Optional improvements — routed by the orchestrator per `.agents/plugins/gembaflow-flow/skills/project-memory/references/sop-review-suggestions-to-memory.md`: logged to Memory MCP `Suggestion-*` by default, or filed as beads when `"reviewSuggestionsTarget": "beads"`, `hardening`/security, or `>= 2` hits; `/review-to-tickets <PR>` stays available as a manual escape hatch]
 ```
 
 ### Red Flags — Automatic NO-GO

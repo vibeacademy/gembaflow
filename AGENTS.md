@@ -45,9 +45,9 @@ Auto-detects the language stack and runs lint (including `markdownlint-cli2` whe
 - **`ensure-github-account-agy.sh`**: Reads `GEMBAFLOW_WORKER_ACCOUNT` / `GEMBAFLOW_REVIEWER_ACCOUNT` (or `.gembaflow-config.json` `.bot.{worker,reviewer}`).
 - **`session-start-agy.sh` & `stop-render-boards-agy.sh`**: Refresh `.gembaflow-boards/{kanban,techtree}.html` and inject `bd prime`.
 
-### Memory MCP
+### Memory MCP (Optional, Machine-Local)
 
-Configure a **machine-local** persistent Memory MCP server (with explicit `MEMORY_FILE_PATH` outside this repo) rather than an unconfigured repo-local entry in `.mcp.json` (`docs/MEMORY-ARCHITECTURE.md` § "Shared Graph Storage & Provenance Convention"). Always `search_nodes` before `create_entities`, append `origin: <repo> · YYYY-MM-DD · <writer>`, and link `originated_in -> Project-<repo>`.
+Completed work is tracked solely in Beads (`bd` + `git log` — do **not** create `CompletedTicket-*` entities). Configure a **machine-local** persistent Memory MCP server (with explicit `MEMORY_FILE_PATH` outside this repo) for `ReviewSuggestion` (`Suggestion-*`), `Pattern-*`, `Lesson-*`, `Decision-*`, and `Project-*` anchors (`docs/MEMORY-ARCHITECTURE.md`). Always `search_nodes` before `create_entities`, append `origin: <repo> · YYYY-MM-DD · <writer>`, and link `originated_in -> Project-<repo>`.
 
 ---
 
@@ -145,7 +145,7 @@ main by a human, and the bead closed with provenance
 | `docs/DISTRIBUTION.md` | Framework/user-content boundary classification |
 | `docs/BEADS.md` | bd version pin, install, init sequence, upgrade procedure, fork migration |
 | `docs/BEADS-CONVENTIONS.md` | Canonical beads label vocabulary + agent/renderer conventions |
-| `docs/MEMORY-ARCHITECTURE.md` | Agent memory system: persistence types, data flow, known gaps |
+| `docs/MEMORY-ARCHITECTURE.md` | 3-layer memory model: Beads tracker, procedural rules, optional shared Memory MCP + `ReviewSuggestion` lifecycle |
 | `scripts/doctor.sh` | Local diagnostic script (standalone) |
 
 ### Slash Commands
@@ -160,7 +160,9 @@ main by a human, and the bead closed with provenance
 | `/swarm-variants` | Run N parallel implementations via `run_workflow` (`workspace: "share"`) |
 | `/work-ticket` | Claim the next ready bead and implement |
 | `/review-pr` | Review PRs for beads labeled in-review |
-| `/review-to-tickets` | Convert /review-pr Suggestions into backlog beads via the prioritizer |
+| `/retro` | Evidence-backed Sailboat retrospective with optional upstream feedback |
+| `/prune-memory` | Review and archive stale Memory MCP entities |
+| `/review-to-tickets` | Manual escape hatch: convert `/review-pr` Suggestions into backlog beads |
 | `/board-refresh` | Regenerate the kanban + tech-tree HTML projections from bd state |
 | `/check-milestone` | Check milestone progress |
 | `/research` | Market research with web search |
