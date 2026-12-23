@@ -51,6 +51,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 > **Fork impact** — split by sync class. `.claude/agents/github-ticket-worker.md` is a framework file inside `.gembaflow-version` `syncDirectories` (`.claude/*`) and DOES propagate: existing forks that template-sync get the corrected silent-failure guidance (their ticket workers stop being taught the two myths); the edit stays inside the FRAMEWORK markers, so fork-owned sections are untouched. The other touched files (`docs/PATTERN-LIBRARY.md`, `docs/PLATFORM-GUIDE.md`, `reports/gemini-feedback-pattern-library-review.md`) are outside `syncDirectories` and do NOT propagate: new template-born repos get the corrected library immediately; existing forks keep their current copies until they port them manually. Docs and agent guidance text only — no workflow or script behavior changes. Workshop-relevant: the 2026-10-17 cohort's repos are template-born and will carry the corrected library from day one.
 
+## [2.1.0] - 2026-12-23
+
+### Added
+
+- Bundled `/retro` skill (`.agents/plugins/gembaflow-flow/skills/retro/SKILL.md`), carrying forward voluntary `[downstream-report]` upstream feedback reflection (60-day dedup, `GEMBAFLOW_SKIP_UPSTREAM_FEEDBACK=true` opt-out, `/report-issue` handoff) alongside `ReviewSuggestion` review. (#1521)
+- Graduated `ReviewSuggestion` (`Suggestion-*`) Memory MCP parking-lot SOP (`.agents/plugins/gembaflow-flow/skills/project-memory/references/sop-review-suggestions-to-memory.md`) into `/deliver`, `/validate-epic`, `/review-pr`, and `/prune-memory`, with `"reviewSuggestionsTarget": "memory"` in `.gembaflow-config.example.json` and paired `delete_observations("status: open")` + `add_observations("status: resolved:* | promoted:* | dismissed")` state transitions. (#1521)
+
+### Changed
+
+- Rewrote `docs/MEMORY-ARCHITECTURE.md` around the simplified 3-layer model: Beads tracker (`bd`), deterministic procedural rules (`AGENTS.md`, plugin `rules/`, `skills/`, `docs/`), and optional machine-local shared Memory MCP (`ReviewSuggestion`, `PatternDiscovered`, `LessonLearned`, `FeatureDecision`, `Project-*`). (#1521)
+- Updated workflow docs (`docs/EPIC-BRANCH-WORKFLOW.md`, `docs/DISTRIBUTION.md`, `docs/ARTIFACT-FLOW.md`, `docs/AGENT-WORKFLOW-SUMMARY.md`, `docs/MAINTENANCE.md`, `AGENTS.md`) and skills (`/deliver`, `/validate-epic`, `/help`) to replace session-journal ride-alongs with `reports/retros/` and `reports/iterations/` and use `bd` + `git log` as the sole system of record for completed work. (#1521)
+- Updated `/prune-memory` to decay `ReviewSuggestion` entities and grandfather-archive legacy `CompletedTicket-*` and `ReviewObservation` entities. (#1521)
+
+### Removed
+
+- Retired `/log-session` and `/validate-memory` skills and registered both in `.gembaflow-deprecations.json` for automatic cleanup on downstream `/upgrade` (historical `reports/session-journals/` files are never deleted). (#1521)
+- Removed `CompletedTicket-*` creation and validation mandates from agent specs (`bead-worker`, `epic-reviewer`, `/validate-epic`, `AGENTS.md`). (#1521)
+
+### Upgrade notes
+
+- Running `/upgrade` against `v2.1.0` removes the retired `log-session` and `validate-memory` skills via `.gembaflow-deprecations.json`, installs the bundled `/retro` skill, and brings in the `ReviewSuggestion` Memory MCP SOP. Historical `reports/session-journals/` files are untouched; archive legacy `CompletedTicket-*` Memory MCP entities with `/prune-memory`.
+
 ## [1.8.0] - 2026-08-20
 
 ### Changed
@@ -470,7 +492,8 @@ Pre-upgrade baseline — the first tagged release of Agile Flow.
 - Product documentation templates (PRD, Roadmap)
 - Getting Started guide
 
-[Unreleased]: https://github.com/vibeacademy/gembaflow/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/vibeacademy/gembaflow/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/vibeacademy/gembaflow/compare/v2.0.0...v2.1.0
 [1.3.1]: https://github.com/vibeacademy/gembaflow/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/vibeacademy/gembaflow/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/vibeacademy/gembaflow/compare/v1.2.0...v1.2.1
